@@ -103,5 +103,56 @@ function merge(workspace,preview,sourceId='test',actor='test'){
  }
  return {workspace:result,counts};
 }
-root.ConciliaDocumentImport={MONTHS,STANDARD,digits,cnpjValid,dateISO,emails,status,parseSheet,parseWorkbookRows,merge};
+// Mesclagem aprovada para a carteira Beatriz: sem inventar status, datas ou cobrancas.
+function mergeApproved(workspace,preview,sourceId,actor){
+ if(!actor||!preview||!Array.isArray(preview.selected))throw Error('Conta autenticada e prévia válidas são obrigatórias.');
+ const filtered=[],manualConflicts=[];
+ for(const row of preview.selected){
+  const existing=(workspace.companies||[]).filter(c=>digits(c.cnpj)===row.cnpj);
+  if(existing.length===1&&existing[0].documentOwner&&norm(existing[0].documentOwner)!=='beatriz'){
+   manualConflicts.push('Linha '+row.sourceRow+': responsável do cadastro diferente de Beatriz. Revisar antes de importar.');continue;
+  }
+  filtered.push(row);
+ }
+ const merged=merge(workspace,{...preview,selected:filtered},sourceId,actor);
+ const counts={...merged.counts,changed:0,unchanged:0,skippedBlank:0,skippedSpecial:0,closingChanged:0,closingSkipped:0};
+ const allowed=new Set(STANDARD.filter(s=>s!=='Sem registro'));
+ const originalById=new Map((workspace.companies||[]).map(c=>[c.id,c]));
+ for(const row of filtered){
+  const existing=(workspace.companies||[]).filter(c=>digits(c.cnpj)===row.cnpj);
+  const current=(merged.workspace.companies||[]).filter(c=>digits(c.cnpj)===row.cnpj);
+  if(current.length!==1||existing.length>1)continue;
+  const c=current[0],prior=originalById.get(c.id);
+  // Merge bloqueia empresas atribuídas a outros usuários.
+  if(prior&&Array.isArray(prior.walletAssignedUserIds)&&!prior.walletAssignedUserIds.includes(actor))continue;
+  c.documentHistory ||= {};
+  c.closingHistory ||= {};
+  for(let i=0;i<12;i++){
+   const p=preview.year+'-'+String(i+1).padStart(2,'0');
+   const doc=row.months[i],old=prior?.documentHistory?.[p]||null;
+   if(doc.empty){counts.skippedBlank++;if(!old)delete c.documentHistory[p];else c.documentHistory[p]=old;continue;}
+   if(doc.special||!allowed.has(doc.value)){counts.skippedSpecial++;if(!old)delete c.documentHistory[p];else c.documentHistory[p]=old;continue;}
+   if(old?.status===doc.value){counts.unchanged++;c.documentHistory[p]=old;continue;}
+   const when=new Date().toISOString();
+   c.documentHistory[p]={...old,status:doc.value,rawStatus:doc.raw,empty:false,special:false,
+    notes:old?.notes||'',source:'xlsx-beatriz',sourceId,updatedAt:when,updatedBy:actor,
+    receivedAt:old?.receivedAt||null,chargedAt:old?.chargedAt||null};
+   counts.changed++;
+   // Status importado NÃO constitui prova de envio da cobrança/recebimento efetivo.
+  }
+  for(let i=0;i<12;i++){
+   const p=preview.year+'-'+String(i+1).padStart(2,'0');
+   const closing=row.closing?.[i],old=prior?.closingHistory?.[p]||null;
+   if(!closing||closing.empty){counts.closingSkipped++;if(!old)delete c.closingHistory[p];else c.closingHistory[p]=old;continue;}
+   if(old?.rawStatus===closing.raw){c.closingHistory[p]=old;continue;}
+   c.closingHistory[p]={...old,status:closing.value,rawStatus:closing.raw,empty:false,
+    source:'xlsx-beatriz',sourceId,updatedAt:new Date().toISOString(),updatedBy:actor};
+   counts.closingChanged++;
+   // Fechamento é histórico informativo; nunca altera status da conciliação.
+  }
+ }
+ counts.conflicts.push(...manualConflicts);
+ return {workspace:merged.workspace,counts};
+}
+root.ConciliaDocumentImport={MONTHS,STANDARD,digits,cnpjValid,dateISO,emails,status,parseSheet,parseWorkbookRows,merge,mergeApproved};
 })(typeof window!=='undefined'?window:globalThis);
