@@ -70,23 +70,23 @@ function render(){
   const number=onlyDigits(term);
   return fields.some(v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(term))||
    (number.length>0&&[c.cnpj,c.dominio].some(v=>onlyDigits(v).includes(number)));
- }):[];
+ }):list;
  // Somente uma empresa escolhida pode ter cartão renderizado.
  if(selectedId&&!list.some(c=>c.id===selectedId)){selectedId=null;editing=null;viewing=null;}
  const chosen=selectedId?matching.find(c=>c.id===selectedId):null;
  const currentEditing=chosen&&editing===chosen.id?chosen:null;
  const currentDetails=chosen&&viewing===chosen.id?chosen:null;
- const choices=matching.slice(0,60);
+ const choices=term?matching.slice(0,60):list.slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'pt-BR'));
  root.innerHTML='<div class="wallet-top"><div><span class="prod-kicker">GERENCIAMENTO INDIVIDUAL</span><h2>Seus clientes</h2>'+
- '<p>Pesquise e selecione uma empresa para visualizar somente o cartão dela. Planos, documentos, sócios e históricos estão preservados.</p></div>'+
+ '<p>Escolha uma empresa na lista ou pesquise pelo nome, CNPJ ou código Domínio. Somente o cartão selecionado será exibido.</p></div>'+
  '<div class="wallet-total"><strong>'+list.length+'</strong><small>clientes vinculados</small></div></div>'+
  (!uid?'<p class="prod-notice">Entre na sua conta para consultar a carteira.</p>':'')+
  '<div class="wallet-toolbar"><label><span class="wallet-search-label"><i data-lucide="search" aria-hidden="true"></i> Buscar empresa</span><input type="search" id="walletSearch" placeholder="Nome, CNPJ ou código Domínio" value="'+escapeHtml(filter)+'" autocomplete="off" aria-describedby="walletSearchCount"></label>'+
  '<div class="wallet-search-actions"><span id="walletSearchCount" role="status" aria-live="polite">'+(term?matching.length+' encontrada(s)':'Pesquise para localizar um cliente')+'</span><button type="button" data-wallet="clear-search" class="secondary" '+(!filter&&!selectedId?'disabled':'')+'>Limpar busca</button></div></div>'+
- (term&&matching.length?'<div class="wallet-picker"><label>Selecionar empresa<select id="walletPick"><option value="">Escolha uma empresa encontrada</option>'+choices.map(c=>'<option value="'+escapeHtml(c.id)+'"'+(c.id===selectedId?' selected':'')+'>'+escapeHtml(c.name||'Sem nome')+' · '+escapeHtml(fmtCnpj(c.cnpj))+'</option>').join('')+'</select></label>'+
- (matching.length>60?'<p class="micro">Mostrando 60 opções. Refine a pesquisa para localizar a empresa desejada.</p>':'')+'</div>':'')+
+ '<div class="wallet-picker"><label>Selecionar empresa na lista <select id="walletPick" aria-label="Selecionar empresa na carteira"><option value="">Selecione uma empresa pela seta</option>'+choices.map(c=>'<option value="'+escapeHtml(c.id)+'"'+(c.id===selectedId?' selected':'')+'>'+escapeHtml(c.name||'Sem nome')+' · Cód. '+escapeHtml(c.dominio||'—')+' · '+escapeHtml(fmtCnpj(c.cnpj))+'</option>').join('')+'</select></label>'+
+ (term&&matching.length>60?'<p class="micro">Mostrando 60 opções. Refine a pesquisa para localizar a empresa desejada.</p>':'')+'</div>'+
  (currentEditing?form(currentEditing):'')+(currentDetails&&!currentEditing?details(currentDetails):'')+
- '<div class="wallet-grid">'+(chosen?card(chosen):'<p class="wallet-empty">'+(!term?'Digite o nome, CNPJ ou código Domínio para começar.':matching.length?'Selecione uma empresa acima para abrir seu cartão.':'Nenhuma empresa encontrada nessa pesquisa.')+'</p>')+'</div>'+
+ '<div class="wallet-grid">'+(chosen?card(chosen):'<p class="wallet-empty">'+(!term?'Escolha uma empresa pela seta acima ou pesquise por nome, CNPJ ou código Domínio.':matching.length?'Selecione uma empresa na lista para abrir o cartão.':'Nenhuma empresa encontrada nessa pesquisa.')+'</p>')+'</div>'+
  '<p class="wallet-footnote">Somente empresas autorizadas são exibidas. Nenhum cadastro foi excluído ou alterado.</p>';
  window.lucide?.createIcons();
 }
