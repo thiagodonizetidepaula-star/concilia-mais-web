@@ -123,7 +123,15 @@ async function previewFile(file,yr){
  const sheet=(name,clientColumn)=>{
   const ws=book.Sheets[name];
   const max=Object.keys(ws).reduce((last,key)=>{
-   const match=key.match(new RegExp('^'+clientColumn+'(\\d+)
+   if(!key.startsWith(clientColumn))return last;
+   const rowText=key.slice(clientColumn.length);
+   if(!/^[0-9]+$/.test(rowText))return last;
+   return ws[key]?.v!=null&&String(ws[key].v).trim()?Math.max(last,Number(rowText)):last;
+  },1);
+  if(max>20000)throw Error('Planilha excede 20 mil linhas reais de clientes; revisão necessária.');
+  return window.XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:true,
+   range:{s:{r:0,c:0},e:{r:max-1,c:21}}});
+ };
  preview=M.parseWorkbookRows(sheet('Conferência de Documentos','E'),sheet('Fechamento Contábil','D'),yr);
  // Somente simulação: M.merge faz deep clone de state e não possui API de gravação.
  // Pode comparar com o workspace autenticado já carregado, mas não envia o Excel à rede.
