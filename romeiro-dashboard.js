@@ -76,6 +76,8 @@
   renderRows();
  }
  function renderRows(){
+  // Prévia de lançamentos oculta por opção do usuário; não criar 500 linhas DOM invisíveis.
+  if(document.querySelector('.romeiro-ledger-board')?.hidden)return;
   const el=$('#uiLedgerRows');if(!el)return;
   const query=ui.query.trim().toLocaleLowerCase('pt-BR');
   ui.visible=ui.rows.filter(r=>{
