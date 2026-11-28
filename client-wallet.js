@@ -22,7 +22,7 @@ const available=()=>{
  const uid=userId();if(!uid||!window.ConciliaCloud?.authenticated?.())return [];
  return (state.companies||[]).filter(c=>!Array.isArray(c.walletAssignedUserIds)||c.walletAssignedUserIds.includes(uid));
 };
-let filter='',editing=null,viewing=null,busy=false;
+let filter='',editing=null,viewing=null,busy=false,selectedId=null;
 function selectCompany(id,target){
  if(!available().some(c=>c.id===id))throw Error('Empresa fora da carteira autorizada.');
  companyId=id;renderSelection();$('#companySelect').value=id;
@@ -65,24 +65,29 @@ function form(c){
 function render(){
  const root=$('#walletPanel');if(!root)return;
  const uid=userId(),list=available(),term=String(filter||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
- const filtered=list.filter(c=>{
-  if(!term)return true;
+ const matching=term?list.filter(c=>{
   const fields=[c.name,c.fantasyName,c.cnpj,c.dominio];
   const number=onlyDigits(term);
   return fields.some(v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(term))||
-    (number.length>0&&[c.cnpj,c.dominio].some(v=>onlyDigits(v).includes(number)));
- });
- const currentEditing=editing?list.find(c=>c.id===editing):null;
- const currentDetails=viewing?list.find(c=>c.id===viewing):null;
+   (number.length>0&&[c.cnpj,c.dominio].some(v=>onlyDigits(v).includes(number)));
+ }):[];
+ // Somente uma empresa escolhida pode ter cartão renderizado.
+ if(selectedId&&!list.some(c=>c.id===selectedId)){selectedId=null;editing=null;viewing=null;}
+ const chosen=selectedId?matching.find(c=>c.id===selectedId):null;
+ const currentEditing=chosen&&editing===chosen.id?chosen:null;
+ const currentDetails=chosen&&viewing===chosen.id?chosen:null;
+ const choices=matching.slice(0,60);
  root.innerHTML='<div class="wallet-top"><div><span class="prod-kicker">GERENCIAMENTO INDIVIDUAL</span><h2>Seus clientes</h2>'+
- '<p>Empresas cadastradas pela importação do plano de contas do Domínio. Os dados e a aprendizagem permanecem no cadastro original.</p></div>'+
+ '<p>Pesquise e selecione uma empresa para visualizar somente o cartão dela. Planos, documentos, sócios e históricos estão preservados.</p></div>'+
  '<div class="wallet-total"><strong>'+list.length+'</strong><small>clientes vinculados</small></div></div>'+
  (!uid?'<p class="prod-notice">Entre na sua conta para consultar a carteira.</p>':'')+
- '<div class="wallet-toolbar"><label><span class="wallet-search-label"><i data-lucide="search" aria-hidden="true"></i> Buscar empresa</span><input type="search" id="walletSearch" placeholder="Código Domínio, CNPJ, razão social ou fantasia" value="'+escapeHtml(filter)+'" autocomplete="off" aria-describedby="walletSearchCount"></label>'+
- '<div class="wallet-search-actions"><span id="walletSearchCount" role="status" aria-live="polite">'+filtered.length+' resultado(s) de '+list.length+' empresas</span><button type="button" data-wallet="clear-search" class="secondary" '+(!filter?'disabled':'')+'>Limpar busca</button></div></div>'+
+ '<div class="wallet-toolbar"><label><span class="wallet-search-label"><i data-lucide="search" aria-hidden="true"></i> Buscar empresa</span><input type="search" id="walletSearch" placeholder="Nome, CNPJ ou código Domínio" value="'+escapeHtml(filter)+'" autocomplete="off" aria-describedby="walletSearchCount"></label>'+
+ '<div class="wallet-search-actions"><span id="walletSearchCount" role="status" aria-live="polite">'+(term?matching.length+' encontrada(s)':'Pesquise para localizar um cliente')+'</span><button type="button" data-wallet="clear-search" class="secondary" '+(!filter&&!selectedId?'disabled':'')+'>Limpar busca</button></div></div>'+
+ (term&&matching.length?'<div class="wallet-picker"><label>Selecionar empresa<select id="walletPick"><option value="">Escolha uma empresa encontrada</option>'+choices.map(c=>'<option value="'+escapeHtml(c.id)+'"'+(c.id===selectedId?' selected':'')+'>'+escapeHtml(c.name||'Sem nome')+' · '+escapeHtml(fmtCnpj(c.cnpj))+'</option>').join('')+'</select></label>'+
+ (matching.length>60?'<p class="micro">Mostrando 60 opções. Refine a pesquisa para localizar a empresa desejada.</p>':'')+'</div>':'')+
  (currentEditing?form(currentEditing):'')+(currentDetails&&!currentEditing?details(currentDetails):'')+
- '<div class="wallet-grid">'+(filtered.length?filtered.map(card).join(''):'<p class="wallet-empty">Nenhum cliente encontrado na sua carteira.</p>')+'</div>'+
- '<p class="wallet-footnote">Cada conta acessa apenas o workspace autorizado no Supabase. Vincular uma mesma empresa a diferentes funcionários exige configuração de permissões no servidor; não é feito automaticamente nesta etapa.</p>';
+ '<div class="wallet-grid">'+(chosen?card(chosen):'<p class="wallet-empty">'+(!term?'Digite o nome, CNPJ ou código Domínio para começar.':matching.length?'Selecione uma empresa acima para abrir seu cartão.':'Nenhuma empresa encontrada nessa pesquisa.')+'</p>')+'</div>'+
+ '<p class="wallet-footnote">Somente empresas autorizadas são exibidas. Nenhum cadastro foi excluído ou alterado.</p>';
  window.lucide?.createIcons();
 }
 async function saveEdit(formEl){
@@ -118,13 +123,14 @@ async function saveEdit(formEl){
 }
 function init(){
  const root=$('#walletPanel');if(!root)return;
- root.addEventListener('input',event=>{if(event.target.id==='walletSearch'){filter=event.target.value;const pos=event.target.selectionStart;render();const next=$('#walletSearch');next?.focus();next?.setSelectionRange(pos,pos);}});
+ root.addEventListener('input',event=>{if(event.target.id==='walletSearch'){filter=event.target.value;selectedId=null;editing=null;viewing=null;const pos=event.target.selectionStart;render();const next=$('#walletSearch');next?.focus();next?.setSelectionRange(pos,pos);}});
+ root.addEventListener('change',event=>{if(event.target.id==='walletPick'){selectedId=event.target.value||null;viewing=null;editing=null;render();}});
  root.addEventListener('click',event=>{
   const b=event.target.closest('button[data-wallet]');if(!b)return;
   event.preventDefault();const a=b.dataset.wallet,id=b.dataset.id;
-  if(a==='clear-search'){filter='';render();$('#walletSearch')?.focus();return;}
-  if(a==='edit'){editing=id;viewing=null;render();return;}
-  if(a==='detail'){viewing=id;editing=null;render();return;}
+  if(a==='clear-search'){filter='';selectedId=null;editing=null;viewing=null;render();$('#walletSearch')?.focus();return;}
+  if(a==='edit'){selectedId=id;editing=id;viewing=null;render();return;}
+  if(a==='detail'){selectedId=id;viewing=id;editing=null;render();return;}
   if(a==='close'||a==='cancel'){editing=null;viewing=null;render();return;}
   if(a==='copy-email'){const c=available().find(x=>x.id===id);if(!c)return;const value=(c.emails||[]).map(x=>typeof x==='string'?x:x.value).join('; ');if(!value){say('Empresa sem e-mails cadastrados.',true);return;}navigator.clipboard?.writeText(value).then(()=>say('Endereços copiados.')).catch(()=>say('Não foi possível copiar automaticamente. Selecione o texto nos detalhes.',true));return;}
   if(a==='documents'){showPage('documentos');return;}
@@ -136,6 +142,6 @@ function init(){
  });
  root.addEventListener('submit',event=>{if(event.target.id==='walletEditor'){event.preventDefault();saveEdit(event.target).catch(err=>say(err.message||String(err),true));}});
 }
-window.ConciliaWallet={render,cnpjValid,visible:available,open:(id)=>{if(!available().some(c=>c.id===id))throw Error('Empresa fora da carteira autorizada.');editing=null;viewing=id;showPage('carteira');render();}};
+window.ConciliaWallet={render,cnpjValid,visible:available,open:(id)=>{if(!available().some(c=>c.id===id))throw Error('Empresa fora da carteira autorizada.');editing=null;viewing=id;selectedId=id;const c=available().find(x=>x.id===id);filter=c?.name||'';showPage('carteira');render();}};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
