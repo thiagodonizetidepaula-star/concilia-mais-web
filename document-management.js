@@ -11,7 +11,7 @@ const nameEmail=e=>typeof e==='string'?e:e?.value||'';
 const dstatus=s=>({'Recebido':'received','Pendente':'pending','Cobrado':'charged','Parcialmente recebido':'partial','Não se aplica':'na','Sem registro':'unset'})[s]||'special';
 const badge=s=>'<span class="docs-badge '+dstatus(s)+'">'+esc(s)+'</span>';
 const option=(value,label,current)=>'<option value="'+esc(value)+'"'+(String(value)===String(current)?' selected':'')+'>'+esc(label)+'</option>';
-let mode='mensal',year=String(new Date().getFullYear()),month=new Date().getMonth()+1,search='',lifecycle='active',selectedStatus='',selectedRegime='',selectedPlan='',editingId='',editingMonth=1,preview=null,dryRun=null;
+let mode='mensal',year=String(new Date().getFullYear()),month=new Date().getMonth()+1,search='',lifecycle='active',selectedStatus='',selectedRegime='',selectedPlan='',editingId='',editingMonth=1,preview=null,dryRun=null,previewSource='';
 const companies=()=>window.ConciliaWallet?.visible?.()||[];
 function matches(c){
  if(lifecycle==='active'&&c.clientInactive)return false;
@@ -59,15 +59,15 @@ function table(){
 function previewForm(){
  const counts=preview?.counts;
  return '<section class="docs-preview"><h3>Prévia segura da planilha</h3>'+
- '<p>O Excel é processado apenas neste navegador. <strong>Importação definitiva bloqueada nesta versão até a sua aprovação.</strong> Nenhum cliente da planilha será gravado em produção.</p>'+
+ '<p>O Excel é processado neste navegador. Apenas os clientes cujo responsável é Beatriz serão considerados. Confira a prévia antes da atualização da sua carteira no Supabase.</p>'+
  '<div class="docs-preview-row"><label>Ano da planilha (confirmado)<input type="number" id="docsYearSource" min="1900" max="2099" value="2026" readonly></label>'+
  '<label>Planilha Excel (.xlsx)<input type="file" id="docsExcel" accept=".xlsx"></label>'+
  '<button type="button" class="primary" data-doc-preview>Verificar e gerar prévia</button></div>'+
  (counts?'<div class="docs-review-summary"><h4>Resumo da prévia — '+preview.year+'</h4><p>'+counts.all+' empresas Beatriz: '+counts.active+' ativas e '+counts.inactive+' com distrato.</p>'+
  '<p>'+counts.emails+' endereços válidos (por empresa), '+counts.invalidEmails+' para revisão, '+counts.monthlyCells+' competências preservadas incluindo '+(counts.monthlyCells-counts.filledCells)+' células vazias e '+counts.closingCells+' registros mensais históricos de fechamento.</p>'+
  '<p>'+preview.issues.length+' observações de validação.</p><div class="docs-issues">'+preview.issues.slice(0,30).map(x=>'<p>'+esc(x)+'</p>').join('')+'</div>'+
- (dryRun?'<div class="docs-dryrun"><h4>Simulação local — SEM GRAVAR</h4><p><strong>'+dryRun.counts.created+'</strong> cadastros novos, <strong>'+dryRun.counts.reused+'</strong> cadastros reaproveitados, <strong>'+dryRun.counts.newEmails+'</strong> e-mails adicionais, <strong>'+dryRun.counts.docRecords+'</strong> competências documentais novas, <strong>'+dryRun.counts.closingRecords+'</strong> históricos de fechamento preservados.</p><p>'+dryRun.counts.conflicts.length+' conflito(s) bloqueado(s). Nenhuma alteração foi aplicada ao cadastro ou ao Supabase.</p><div class="docs-issues">'+dryRun.counts.conflicts.slice(0,15).map(x=>'<p>'+esc(x)+'</p>').join('')+'</div></div>':'')+
- '<button type="button" disabled>Importação definitiva desabilitada — aprovação pendente</button></div>':'')+'</section>';
+ (dryRun?'<div class="docs-dryrun"><h4>Prévia de atualizações — sem gravar</h4><p><strong>'+dryRun.counts.created+'</strong> cadastros novos, <strong>'+dryRun.counts.reused+'</strong> cadastros reaproveitados, <strong>'+dryRun.counts.changed+'</strong> status documentais alterados, <strong>'+dryRun.counts.closingChanged+'</strong> registros informativos de fechamento atualizados.</p><p>'+dryRun.counts.conflicts.length+' conflito(s) bloqueado(s). Nenhuma alteração foi aplicada ao cadastro ou ao Supabase.</p><div class="docs-issues">'+dryRun.counts.conflicts.slice(0,15).map(x=>'<p>'+esc(x)+'</p>').join('')+'</div></div>':'')+
+ '<button type="button" class="primary" data-doc-apply '+(dryRun&&(dryRun.counts.changed+dryRun.counts.closingChanged+dryRun.counts.created)>0?'':'disabled')+'>Confirmar e atualizar minha carteira</button></div>':'')+'</section>';
 }
 function render(){
  const el=$('#documentsPanel');if(!el)return;
@@ -77,7 +77,7 @@ function render(){
  el.innerHTML='<div class="docs-header"><div><span class="prod-kicker">GESTÃO DE DOCUMENTOS</span><h2>Acompanhamento documental</h2><p>Recebimento e cobranças manuais por competência, sem cadastrar bancos ou extratos individuais.</p></div><div class="docs-kpis"><div><strong>'+active.length+'</strong><small>ativos</small></div><div><strong>'+(all.length-active.length)+'</strong><small>inativos</small></div></div></div>'+
  '<div class="docs-tabs"><button type="button" data-doc-mode="mensal" '+(mode==='mensal'?'class="active"':'')+'>Visão mensal</button>'+
  '<button type="button" data-doc-mode="anual" '+(mode==='anual'?'class="active"':'')+'>Visão anual</button>'+
- '<button type="button" data-doc-mode="preview" '+(mode==='preview'?'class="active"':'')+'>Prévia de importação Excel</button></div>'+
+ '<button type="button" data-doc-mode="preview" '+(mode==='preview'?'class="active"':'')+'>Importar Excel da Carteira</button></div>'+
  (mode==='preview'?previewForm():filters()+'<p class="docs-summary">Exibindo '+list.length+' empresa(s)'+(mode==='mensal'?' · '+Object.entries(counts).map(([k,v])=>badge(k)+' '+v).join(' · '):'')+'</p>'+
  (selected?detailForm(selected):'')+table())+
  '<p class="docs-note">Cobrado ≠ Recebido. Sem registro não é pendente. Datas de recebimento/cobrança só serão registradas se realmente informadas. Histórico persistente vinculado ao workspace autenticado.</p>';
@@ -113,18 +113,61 @@ async function previewFile(file,yr){
  if(!file||!/\.xlsx$/i.test(file.name))throw Error('Selecione uma planilha .xlsx.');
  if(file.size>20000000)throw Error('Planilha excede o limite de 20 MB.');
  if(!window.XLSX?.read)throw Error('Leitor Excel indisponível.');
- const book=window.XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false});
+ const bytes=await file.arrayBuffer();
+ const digest=await crypto.subtle.digest('SHA-256',bytes);
+ const fingerprint=Array.from(new Uint8Array(digest)).map(v=>v.toString(16).padStart(2,'0')).join('');
+ const book=window.XLSX.read(bytes,{type:'array',cellDates:false});
  for(const name of ['Conferência de Documentos','Fechamento Contábil','DASHBOARD'])if(!book.SheetNames.includes(name))throw Error('Aba obrigatória não encontrada: '+name);
- const sheet=name=>window.XLSX.utils.sheet_to_json(book.Sheets[name],{header:1,raw:true,defval:null,blankrows:true});
- preview=M.parseWorkbookRows(sheet('Conferência de Documentos'),sheet('Fechamento Contábil'),yr);
+ // Alguns arquivos de fechamento têm !ref acima de 1 milhão de linhas por formatação.
+ // Limitar a leitura à última linha com cliente real, evitando travar celulares.
+ const sheet=(name,clientColumn)=>{
+  const ws=book.Sheets[name];
+  const max=Object.keys(ws).reduce((last,key)=>{
+   if(!key.startsWith(clientColumn))return last;
+   const rowText=key.slice(clientColumn.length);
+   if(!/^[0-9]+$/.test(rowText))return last;
+   return ws[key]?.v!=null&&String(ws[key].v).trim()?Math.max(last,Number(rowText)):last;
+  },1);
+  if(max>20000)throw Error('Planilha excede 20 mil linhas reais de clientes; revisão necessária.');
+  return window.XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:true,
+   range:{s:{r:0,c:0},e:{r:max-1,c:21}}});
+ };
+ preview=M.parseWorkbookRows(sheet('Conferência de Documentos','E'),sheet('Fechamento Contábil','D'),yr);
  // Somente simulação: M.merge faz deep clone de state e não possui API de gravação.
  // Pode comparar com o workspace autenticado já carregado, mas não envia o Excel à rede.
  if(typeof state==='undefined'||!Array.isArray(state.companies))throw Error('Workspace autenticado indisponível para comparação.');
- dryRun=M.merge(state,preview,'excel-preview-2026',window.ConciliaCloud?.accountId?.()||'');
+ previewSource='checklist-beatriz-2026-'+fingerprint;
+ dryRun=M.mergeApproved(state,preview,previewSource,window.ConciliaCloud?.accountId?.()||'');
  // Descartar cópia com dados reais simulados: manter somente números e conflitos,
  // não expor empresa/e-mail/CNPJ identificáveis em logs ou no PR.
  dryRun={counts:dryRun.counts};
  render();return {preview,counts:dryRun.counts};
+}
+async function applyPreview(){
+ if(!preview||!dryRun||!previewSource)throw Error('Gere a prévia do Excel primeiro.');
+ const cloud=window.ConciliaCloud,uid=cloud?.accountId?.();
+ if(!uid||!cloud.authenticated()||typeof cloudSyncEnabled==='undefined'||!cloudSyncEnabled)throw Error('Conta ou sincronização com a nuvem indisponível.');
+ if(typeof window.ConciliaSaveManagementV4!=='function')throw Error('Salvamento seguro indisponível.');
+ await cloud.waitWrites();
+ const revisionBefore=cloud.revision();
+ await cloud.fetchWorkspace();
+ if(cloud.revision()!==revisionBefore)throw Error('Esta carteira foi atualizada em outro navegador. Recarregue a nuvem para evitar conflitos.');
+ const result=M.mergeApproved(state,preview,previewSource,uid);
+ const x=result.counts,total=x.changed+x.closingChanged+x.created;
+ if(!total)throw Error('Não existem alterações válidas.');
+ if(!confirm('Confirmar '+x.changed+' alterações documentais, '+x.closingChanged+' históricos de fechamento e '+x.created+' empresas na carteira Beatriz? '+x.conflicts.length+' conflitos serão ignorados.'))return;
+ const before=structuredClone(state);
+ state=result.workspace;
+ try{
+  await window.ConciliaSaveManagementV4('DOCUMENTOS_EXCEL_BEATRIZ_LOTE','Ano '+preview.year+'; '+total+' alterações; '+x.conflicts.length+' conflitos; fonte '+previewSource.slice(0,36));
+  preview=null;dryRun=null;previewSource='';mode='mensal';
+  render();
+  alert('Importação confirmada no Supabase. '+x.changed+' status, '+x.closingChanged+' fechamentos e '+x.created+' empresas. CRM e dashboards documentais recalculados.');
+ }catch(error){
+  if(cloud.revision()===revisionBefore){state=before;render();}
+  else alert('Gravação confirmada no Supabase, porém cache local falhou. Recarregue a nuvem antes de nova importação.');
+  throw error;
+ }
 }
 function init(){
  const el=$('#documentsPanel');if(!el)return;
@@ -135,6 +178,7 @@ function init(){
   if(edit){editingId=edit.dataset.docEdit;editingMonth=Number(edit.dataset.docMonth);render();return;}
   if(event.target.closest('[data-doc-cancel]')){editingId='';render();return;}
   if(event.target.closest('[data-doc-preview]')){previewFile($('#docsExcel')?.files?.[0],$('#docsYearSource')?.value).catch(err=>alert(err.message));return;}
+  if(event.target.closest('[data-doc-apply]')){applyPreview().catch(err=>alert(err.message));return;}
  });
  el.addEventListener('change',event=>{
   const k=event.target.dataset.docFilter;if(!k)return;
@@ -155,6 +199,6 @@ function init(){
   event.preventDefault();saveEdit(event.target).catch(err=>alert(err.message));
  });
 }
-window.ConciliaDocuments={render,previewFile,saveEdit,canImportDefinitively:false};
+window.ConciliaDocuments={render,previewFile,applyPreview,saveEdit,canImportDefinitively:true};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
