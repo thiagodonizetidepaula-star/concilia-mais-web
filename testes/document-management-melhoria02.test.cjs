@@ -79,9 +79,13 @@ test('empresa vinculada a outra pessoa não sofre atualização',()=>{
  assert.equal(c.name,'Empresa protegida');assert.equal(c.documentHistory,undefined);assert.equal(c.rules[0].code,'192');
  assert.equal(out.counts.conflicts.length,1);
 });
-test('bloqueio permanente de importação definitiva na branch',()=>{
+test('importação definitiva exige prévia e confirma salvamento seguro',()=>{
  const s=fs.readFileSync(path.join(root,'document-management.js'),'utf8');
- assert.ok(s.includes('canImportDefinitively:false'));
+ assert.ok(s.includes('canImportDefinitively:true'));
+ assert.ok(s.includes('mergeApproved(state,preview'));
+ assert.ok(s.includes('ConciliaSaveManagementV4'));
+ assert.ok(s.includes('data-doc-apply'));
+ assert.ok(s.includes('confirm('));
  assert.ok(!s.includes("mergePreview(state"));
 });
 test('interface foi adicionada sem substituir módulos de conciliação',()=>{
@@ -95,8 +99,8 @@ test('interface foi adicionada sem substituir módulos de conciliação',()=>{
 test('prévia de importação é leitura somente e confirma o ano 2026',()=>{
  const app=fs.readFileSync(path.join(root,'document-management.js'),'utf8');
  assert.match(app,/id="docsYearSource"[^>]*value="2026"/);
- assert.match(app,/dryRun=M.merge\(state,preview/);
- assert.match(app,/canImportDefinitively:false/);
+ assert.match(app,/dryRun=M.mergeApproved\(state,preview/);
+ assert.match(app,/canImportDefinitively:true/);
  assert.ok(!app.includes('store(\'IMPORTACAO_XLSX'));
 });
 test('nome ou código Domínio coincidente com CNPJ divergente NÃO cria empresa duplicada',()=>{
@@ -128,4 +132,48 @@ test('status padronizado mantém classificação Cobrado, mas preserva o valor b
  assert.equal(x.value,'Cobrado');
  assert.equal(x.raw,'Cobrado ');
  assert.equal(x.empty,false);
+});
+
+test('aplicação em lote sincroniza somente status conhecidos da Beatriz',()=>{
+ const p=imp.parseWorkbookRows(fixture.docs,fixture.closing,2026);
+ const out=imp.mergeApproved({companies:[]},p,'lote-hash','user-a');
+ assert.equal(out.counts.created,60);
+ assert.equal(out.workspace.companies.length,60);
+ assert.equal(out.workspace.companies[0].documentHistory['2026-01'].status,'Recebido');
+ assert.equal(out.workspace.companies[3].documentHistory['2026-01'],undefined);
+ assert.equal(out.workspace.companies[5].documentHistory['2026-01'],undefined);
+ assert.equal(out.workspace.companies[0].documentHistory['2026-01'].source,'xlsx-beatriz');
+ assert.equal(out.workspace.companies[0].documentHistory['2026-01'].receivedAt,null);
+ assert.ok(!out.workspace.companies.some(c=>c.name==='Empresa Fictícia 60'));
+});
+test('atualiza competência existente sem apagar observações manuais ou regras contábeis',()=>{
+ const p=imp.parseWorkbookRows(fixture.docs,fixture.closing,2026);
+ const old={id:'original',name:'Empresa Fictícia 0',cnpj:cnpj(0),walletAssignedUserIds:['user-a'],
+   documentOwner:'Beatriz',plan:[{code:'599'}],rules:[{code:'599'}],
+   documentHistory:{'2026-01':{status:'Pendente',notes:'Falta banco X',receivedAt:null,chargedAt:null}}};
+ const out=imp.mergeApproved({companies:[old]},p,'hash','user-a');
+ const c=out.workspace.companies.find(x=>x.id==='original');
+ assert.equal(c.documentHistory['2026-01'].status,'Recebido');
+ assert.equal(c.documentHistory['2026-01'].notes,'Falta banco X');
+ assert.equal(c.rules[0].code,'599');
+ assert.equal(old.documentHistory['2026-01'].status,'Pendente');
+ assert.equal(out.counts.changed>0,true);
+});
+test('segunda importação idêntica não duplica histórico nem atualizações',()=>{
+ const p=imp.parseWorkbookRows(fixture.docs,fixture.closing,2026);
+ const a=imp.mergeApproved({companies:[]},p,'primeiro','user-a');
+ const b=imp.mergeApproved(a.workspace,p,'segundo','user-a');
+ assert.equal(b.counts.created,0);
+ assert.equal(b.counts.changed,0);
+ assert.equal(b.counts.closingChanged,0);
+ assert.equal(b.workspace.companies.length,60);
+});
+test('não modifica carteira atribuída a outro usuário ou responsável diferente',()=>{
+ const p=imp.parseWorkbookRows(fixture.docs,fixture.closing,2026);
+ const ownerElse={id:'outro-user',name:'Empresa Fictícia 0',cnpj:cnpj(0),documentOwner:'Beatriz',walletAssignedUserIds:['outro'],documentHistory:{'2026-01':{status:'Cobrado'}}};
+ const responsibleElse={id:'outro-resp',name:'Empresa Fictícia 1',cnpj:cnpj(1),documentOwner:'Priscila',documentHistory:{'2026-01':{status:'Cobrado'}}};
+ const a=imp.mergeApproved({companies:[ownerElse,responsibleElse]},p,'hash','user-a');
+ assert.equal(a.workspace.companies.find(c=>c.id==='outro-user').documentHistory['2026-01'].status,'Cobrado');
+ assert.equal(a.workspace.companies.find(c=>c.id==='outro-resp').documentHistory['2026-01'].status,'Cobrado');
+ assert.ok(a.counts.conflicts.length>=2);
 });
