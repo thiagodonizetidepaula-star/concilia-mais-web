@@ -12,9 +12,8 @@ const fmtDate=s=>s?s.split('-').reverse().join('/'):'Não informado';
 const eventLabel={reminder1:'1º lembrete',charge1:'1ª cobrança',reminder2:'2º lembrete',charge2:'2ª cobrança'};
 const option=(v,name,selected)=>'<option value="'+esc(v)+'"'+(String(v)===String(selected)?' selected':'')+'>'+esc(name)+'</option>';
 const formatPeriod=s=>s?s.split('-').reverse().join('/'):'';
-let tab='charge',search='',filterYear='all',filterPeriod='all',filterStatus='',selected=null,selectedPeriods=[],configEditing=false,configDraft=null,historyOpen=false,busy=false;
-function allRows(){
- const data=summary();
+let tab='charge',search='',filterYear='all',filterPeriod='all',filterStatus='',selected=null,selectedPeriods=[],configEditing=false,configDraft=null,historyOpen=false,busy=false,advancedFiltersOpen=false,extraPanelsOpen=false,crmShown=12;
+function allRows(data=summary()){
  let items=data.eligible;
  if(search.trim()){const text=search.trim().toLowerCase(),dg=text.replace(/\D/g,'');items=items.filter(({company:c})=>[c.name,c.cnpj,c.dominio,...(c.emails||[]).map(e=>typeof e==='string'?e:e.value)].some(x=>String(x||'').toLowerCase().includes(text))||(dg.length>2&&String(c.cnpj||'').replace(/\D/g,'').includes(dg)));}
  if(filterYear!=='all')items=items.filter(x=>x.periods.some(p=>p.period.startsWith(filterYear)));
@@ -47,21 +46,21 @@ function configHtml(){
  '<small>Próximos eventos: '+next.slice(0,4).map(e=>esc(eventLabel[e.type]||e.type)+' em '+fmtDate(e.date)).join(' · ')+'</small></section>';
 }
 function listHtml(){
- const dat=summary(),rows=allRows(),next=dat.nextReminder,charge=dat.nextCharge;
+ const dat=summary(),rows=allRows(dat),next=dat.nextReminder,charge=dat.nextCharge;
  const stats=[['Empresas a cobrar',dat.companiesDue],['Cobradas na rodada',dat.roundCharged],['Ainda não cobradas',dat.roundPending],['Aguardando retorno',dat.awaitingReturn],['Com pendências',dat.documentPending],['Atrasos recorrentes',dat.recurrent]];
  const years=[...new Set(C.authorizedCompanies(state.companies,cloudUser()).flatMap(c=>Object.keys(c.documentHistory||{}).map(x=>x.slice(0,4))))].sort().reverse();
  const periods=[...new Set(C.authorizedCompanies(state.companies,cloudUser()).flatMap(c=>Object.keys(c.documentHistory||{})))].sort().reverse();
  return '<header class="crm-heading"><div><span>RELACIONAMENTO CONTÁBIL</span><h2>Gestão manual de cobranças</h2><p>Cobranças realizadas manualmente no Outlook corporativo. Nenhum e-mail é enviado pelo aplicativo.</p></div><div><small>Brasília: '+fmtDate(dat.today)+'</small></div></header>'+
  '<div class="crm-metrics">'+stats.map(([n,v])=>'<div><strong>'+v+'</strong><small>'+n+'</small></div>').join('')+'</div>'+
- '<div class="crm-next"><div><strong>Próximo lembrete</strong><p>'+esc(next?fmtDate(next.date)+' — '+(next.round===1?'1ª':'2ª')+' rodada':'Sem evento')+'</p></div><div><strong>Próxima cobrança</strong><p>'+esc(charge?fmtDate(charge.date)+' — '+(charge.round===1?'1ª':'2ª')+' rodada':'Sem evento')+'</p></div></div>'+
+ '<details class="crm-extra-panel"'+(extraPanelsOpen?' open':'')+'><summary>Agenda, alertas e configurações de cobranças</summary><div class="crm-next"><div><strong>Próximo lembrete</strong><p>'+esc(next?fmtDate(next.date)+' — '+(next.round===1?'1ª':'2ª')+' rodada':'Sem evento')+'</p></div><div><strong>Próxima cobrança</strong><p>'+esc(charge?fmtDate(charge.date)+' — '+(charge.round===1?'1ª':'2ª')+' rodada':'Sem evento')+'</p></div></div>'+
  '<div class="crm-alerts" aria-live="polite">'+(dat.alerts.length?dat.alerts.map(e=>'<div><b>'+(e.overdue?'Acompanhar evento vencido: ':'Evento programado: ')+esc(eventLabel[e.type]||e.type)+'</b> · '+fmtDate(e.date)+' · '+e.companies+' empresa(s) com pendências</div>').join(''):'Nenhum evento de cobrança ocorreu ainda neste mês.')+'</div>'+
- configHtml()+
- '<section class="crm-filter"><label>Pesquisar empresa, e-mail ou CNPJ<input type="search" id="crmSearch" value="'+esc(search)+'" placeholder="Pesquisar carteira..."></label>'+
- '<label>Ano<select data-crm-filter="year">'+option('all','Todos',filterYear)+years.map(y=>option(y,y,filterYear)).join('')+'</select></label>'+
+ configHtml()+'</details>'+ 
+ '<section class="crm-filter crm-filter-primary"><label>Pesquisar empresa, e-mail ou CNPJ<input type="search" id="crmSearch" value="'+esc(search)+'" placeholder="Pesquisar carteira..."></label>'+
+ '</section><details class="crm-advanced-filter"'+(advancedFiltersOpen?' open':'')+'><summary>Filtros avançados · ano, competência e situação do CRM</summary><section class="crm-filter crm-filter-secondary"><label>Ano<select data-crm-filter="year">'+option('all','Todos',filterYear)+years.map(y=>option(y,y,filterYear)).join('')+'</select></label>'+
  '<label>Competência<select data-crm-filter="period">'+option('all','Todas',filterPeriod)+periods.map(p=>option(p,p,filterPeriod)).join('')+'</select></label>'+
- '<label>Situação CRM<select data-crm-filter="status">'+option('','Todas',filterStatus)+C.CRM_STATUSES.map(x=>option(x,x,filterStatus)).join('')+'</select></label></section>'+
+ '<label>Situação CRM<select data-crm-filter="status">'+option('','Todas',filterStatus)+C.CRM_STATUSES.map(x=>option(x,x,filterStatus)).join('')+'</select></label></section></details>'+
  '<p class="crm-caption">'+rows.length+' empresas na lista automática; '+dat.companiesUnknown+' empresas com competências sem preenchimento, separadas para conferência. Competências futuras, recebidas, inativas e não aplicáveis não entram em cobrança.</p>'+
- '<div class="crm-client-list">'+(rows.length?rows.map(x=>compactRow(x.company,x.periods)).join(''):'<div class="crm-empty">Nenhuma empresa corresponde aos filtros selecionados.</div>')+'</div>'+
+ '<div class="crm-client-list">'+(rows.length?rows.slice(0,crmShown).map(x=>compactRow(x.company,x.periods)).join(''):'<div class="crm-empty">Nenhuma empresa corresponde aos filtros selecionados.</div>')+'</div>'+ (rows.length>crmShown?'<div class="crm-loadmore"><button type="button" data-crm-more>Mostrar mais 12 empresas ('+(rows.length-crmShown)+' restantes)</button></div>':'')+
  '<details class="crm-unknown"><summary>Registros sem preenchimento: '+dat.companiesUnknown+' empresas (conferência, não cobrança automática)</summary><div>'+dat.unfilled.map(x=>'<p>'+esc(x.company.name)+' · '+x.periods.map(y=>y.period).join(', ')+'</p>').join('')+'</div></details>';
 }
 function selectedHtml(){
@@ -147,9 +146,11 @@ async function onRecord(form){
 }
 function init(){
  const el=$('#crmPanel');if(!el)return;
- el.addEventListener('input',e=>{if(e.target.matches('[data-crm-setting]'))setFormConfig(e);if(e.target.id==='crmSearch'){search=e.target.value;const cursor=e.target.selectionStart;render();$('#crmSearch')?.focus();$('#crmSearch')?.setSelectionRange(cursor,cursor);}});
- el.addEventListener('change',e=>{if(e.target.matches('[data-crm-setting]'))setFormConfig(e);const k=e.target.dataset.crmFilter;if(k){const value=e.target.value;if(k==='year')filterYear=value;if(k==='period')filterPeriod=value;if(k==='status')filterStatus=value;render();}});
+ el.addEventListener('input',e=>{if(e.target.matches('[data-crm-setting]'))setFormConfig(e);if(e.target.id==='crmSearch'){search=e.target.value;crmShown=12;const cursor=e.target.selectionStart;render();$('#crmSearch')?.focus();$('#crmSearch')?.setSelectionRange(cursor,cursor);}});
+ el.addEventListener('change',e=>{if(e.target.matches('[data-crm-setting]'))setFormConfig(e);const k=e.target.dataset.crmFilter;if(k){const value=e.target.value;if(k==='year')filterYear=value;if(k==='period')filterPeriod=value;if(k==='status')filterStatus=value;crmShown=12;render();}});
+ el.addEventListener('toggle',e=>{if(e.target.classList?.contains('crm-advanced-filter'))advancedFiltersOpen=e.target.open;if(e.target.classList?.contains('crm-extra-panel'))extraPanelsOpen=e.target.open;},true);
  el.addEventListener('click',e=>{
+  if(e.target.closest('[data-crm-more]')){crmShown+=12;render();return;}
   const sel=e.target.closest('[data-crm-select]');if(sel){selected=sel.dataset.crmSelect;selectedPeriods=[];tab='charge';render();return;}
   const sw=e.target.closest('[data-crm-tab]');if(sw){tab=sw.dataset.crmTab;render();return;}
   const act=e.target.closest('[data-crm-action]');if(act){

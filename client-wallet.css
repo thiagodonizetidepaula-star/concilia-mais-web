@@ -45,3 +45,11 @@
 .wallet-client-card:hover{border-color:#a9cadd;box-shadow:0 10px 30px rgba(15,44,75,.10)}
 .wallet-client-card:focus-within{outline:2px solid #e8ba65;outline-offset:2px}
 @media(max-width:620px){.wallet-search-actions{justify-content:space-between}}
+
+
+/* Apenas uma empresa é renderizada; escolha via lista curta. */
+.wallet-picker{background:#fff;border:1px solid #dce6ef;border-radius:12px;padding:14px;margin:10px 0 16px}
+.wallet-picker label{display:flex;flex-direction:column;gap:7px;font-size:12px;color:#456c8b;font-weight:700}
+.wallet-picker select{padding:10px;border:1px solid #c5d7e4;border-radius:9px;width:100%;background:#fff;color:#1d4566}
+.wallet-grid{grid-template-columns:minmax(0,1fr)}
+.wallet-grid>.wallet-client-card{max-width:940px}

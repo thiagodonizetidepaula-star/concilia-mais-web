@@ -421,3 +421,7 @@ body.authenticated .topbar-account .cloud-identity{
  body.authenticated #restartWorkspace{margin:0}
  body.authenticated .topbar .select-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }
+
+
+/* Relatório/prévia de movimentações retirado da Visão Geral por solicitação. */
+.romeiro-ledger-board[hidden]{display:none!important}

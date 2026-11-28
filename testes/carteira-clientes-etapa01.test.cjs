@@ -18,7 +18,10 @@ test('carteira usa cadastros existentes, contador real e navegação',()=>{
  const f=setup([makeCompany('a','11222333000181'),makeCompany('b','12345678000195')]);
  apiFixture(f).render();
  assert.equal(apiFixture(f).visible().length,2);assert.match(f.pane.innerHTML,/clientes vinculados/);assert.match(f.pane.innerHTML,/<strong>2<\/strong>/);
+ assert.doesNotMatch(f.pane.innerHTML,/data-wallet="detail"/,'Não criar cartões até selecionar cliente.');
+ apiFixture(f).open('a');
  for(const a of ['plan','partners','related','edit','detail'])assert.ok(f.pane.innerHTML.includes('data-wallet="'+a+'"'));
+ assert.equal((f.pane.innerHTML.match(/wallet-client-card/g)||[]).length,1,'Somente um cartão renderizado.');
  assert.equal(f.context.state.companies.length,2);
 });
 test('isolamento por conta e logout',()=>{
