@@ -2,6 +2,7 @@ name: Fase 1 - Auditoria de permissoes isolada
 on:
   push:
     branches:
+      - main
       - audit/fase1-security-definer-rls-lab-20261129
   workflow_dispatch:
 permissions:
