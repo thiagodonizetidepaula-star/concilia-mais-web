@@ -1,0 +1,21 @@
+name: Fase 1 - Ensaio offline backup criptografado
+on:
+  push:
+    branches:
+      - feature/fase1-backup-criptografado-offline-20261129
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  teste-criptografia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Sintaxe e testes isolados - somente dados ficticios
+        run: |
+          node --check scripts/backup-crypto.js
+          node --test testes/backup-crypto-offline.test.cjs
