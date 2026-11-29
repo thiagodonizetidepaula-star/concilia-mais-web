@@ -10,11 +10,12 @@ Alguns extratos preenchiam a coluna não utilizada com `0,00` ou `-`. A implemen
 - `Entrada=0`, `Saída>0`: valor negativo; banco no **crédito**.
 - `Entrada=0`, `Saída=0` com `Valor` assinado: preservar esse sinal.
 - Traço `-` em coluna direcional: tratar como zero, não como lançamento.
-- Ambas as colunas positivas, qualquer coluna direcional negativa ou `Valor` absoluto diferente do total direcional: **não importar automaticamente**. Registrar linha na revisão com motivo explícito, sem suprimir as demais linhas válidas.
+- A coluna `Saída` pode apresentar valor negativo já assinado pelo banco: nesse caso normalizar como saída negativa, sem descartar o lançamento.
+- Entrada negativa, Entrada positiva com Saída não zero ou `Valor` absoluto diferente do total direcional: **não importar automaticamente**. Registrar linha na revisão com motivo explícito, sem suprimir as demais linhas válidas.
 - Linha sem valor ou igual a zero: permanecer em revisão.
 
 ## Testes
-12 cenários novos em `testes/fase2-extrato-csv-sinais.test.cjs`, além dos testes existentes de conciliação multibanco, auditoria, plano de contas, colagem Excel, retenção, tributos e regressão. GitHub Actions `fase2-extrato-csv-sinais.yml` executa os testes em cada atualização do branch principal.
+14 cenários novos em `testes/fase2-extrato-csv-sinais.test.cjs`, além dos testes existentes de conciliação multibanco, auditoria, plano de contas, colagem Excel, retenção, tributos e regressão. GitHub Actions `fase2-extrato-csv-sinais.yml` executa os testes em cada atualização do branch principal.
 
 ## Limites e próximos ciclos
 1. Cobrir variações por banco e por formato original (PDF, OFX, CSV e planilha).
