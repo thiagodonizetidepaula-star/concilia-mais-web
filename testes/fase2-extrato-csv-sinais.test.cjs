@@ -62,3 +62,13 @@ test('Escrituração mantém banco no crédito para saídas e no débito para en
  assert.deepEqual(j.errors,[]);
  assert.deepEqual(j.lines.map(x=>[x.debit,x.credit,x.cents]),[['192','536',73119],['536','192',73119]]);
 });
+
+test('Saída com valor negativo informado pelo banco deve preservar lançamento válido',()=>{
+ const res=csv(h,'05/11/2026;PAGAMENTO ASSINADO;0,00;-122,51;-122,51');
+ assert.equal(res.movements.length,1);assert.equal(res.movements[0].cents,-12251);
+ assert.equal(res.reviews.length,0);
+});
+test('Saída negativa com entrada positiva continua ambígua e vai para revisão',()=>{
+ const res=csv(h,'05/11/2026;CONFLITO;1,00;-122,51;-122,51');
+ assert.equal(res.movements.length,0);assert.match(res.reviews[0].reason,/simultâneas/);
+});
