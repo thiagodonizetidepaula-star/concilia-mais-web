@@ -873,6 +873,10 @@ function financialRows(workbook){
 }
 function financialCodeSuggestions(c,m){
  if(!m.financialDescription||!['SUGERIDA','CATEGORIA_COMPARTILHADA'].includes(m.financialMatch)||m.status==='CONFIRMADO')return '';
+ // DRE só sugere contrapartida se o código do banco estiver no plano analítico
+ // da própria empresa. Nome de banco isolado nunca autoriza classificação.
+ const bankAccount=(c.accounts||[]).find(a=>a.id===m.accountId);
+ if(!bankAccount||!(c.plan||[]).some(p=>p.analytic&&String(p.code)===String(bankAccount.chartCode)))return '';
  const bankCodes=new Set(c.accounts.map(a=>String(a.chartCode)));
  const choices=c.plan.filter(p=>p.analytic&&!bankCodes.has(String(p.code)));
  // Número da categoria do cliente não equivale ao código contábil Domínio.
