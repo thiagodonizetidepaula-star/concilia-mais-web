@@ -31,12 +31,34 @@ test('arquivo com data inválida e histórico vazio não é importado automatica
  assert.equal(res.reviews.length,2);
  assert.match(res.reviews[0].reason,/Data inválida/);
 });
-test('importador Excel registra pendência sem inventar o histórico bancário original',()=>{
- const app=fs.readFileSync(require('node:path').join(__dirname,'..','app.js'),'utf8');
+test('importador Excel real preserva linha sem histórico e Valor assinado após duas colunas zero',()=>{
+ const vm=require('node:vm'),path=require('node:path');
+ const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
  const from=app.indexOf('function parseStatementWorkbook('),to=app.indexOf("$('#importStatement').onsubmit",from);
  assert.ok(from>=0&&to>from);
- const code=app.slice(from,to);
- assert.doesNotMatch(code,/if\(!rawHist\)throw Error\('Histórico vazio'\)/);
- assert.match(code,/if\(!rawHist\)reviews\.push/);
- assert.match(code,/history:rawHist,historyFull,statementHistory:rawHist/);
+ const rows=[
+  ['Data','Histórico','Entrada','Saída','Valor'],
+  ['07/11/2026','','0,00','0,00','-731,19'],
+  ['08/11/2026','PIX RECEBIDO','100,00','0,00','100,00'],
+  ['09/11/2026','PAGAMENTO INVÁLIDO','0,00','100,00','110,00'],
+  ['10/11/2026','PAGAMENTO VÁLIDO','0,00','17,50','17,50']
+ ];
+ const column=n=>String.fromCharCode(65+n);
+ const cells={'!ref':'A1:E5'};
+ rows.forEach((row,i)=>row.forEach((value,j)=>{cells[column(j)+(i+1)]={v:value};}));
+ const decode_cell=ref=>({c:ref.charCodeAt(0)-65,r:Number(ref.slice(1))-1});
+ const decode_range=ref=>{const [a,b]=ref.split(':');return {s:decode_cell(a),e:decode_cell(b)};};
+ const encode_range=range=>column(range.s.c)+(range.s.r+1)+':'+column(range.e.c)+(range.e.r+1);
+ const XLSX={read:()=>({SheetNames:['Extrato'],Sheets:{Extrato:cells}}),utils:{decode_cell,decode_range,encode_range,sheet_to_json:()=>rows}};
+ const sandbox={window:{XLSX},Core,Date,Error,Math,String,Number,Array,Object,RegExp};
+ const fn=vm.runInNewContext(app.slice(from,to)+';parseStatementWorkbook',sandbox);
+ const result=fn(new ArrayBuffer(0),'extrato-ficticio.xlsx','itau');
+ assert.equal(result.format,'EXCEL');
+ assert.equal(result.movements.length,3);
+ assert.deepEqual(result.movements.map(x=>x.cents),[-73119,10000,-1750]);
+ assert.equal(result.movements[0].history,'');
+ assert.equal(result.movements[0].status,'PENDENTE');
+ assert.ok(result.reviews.some(x=>/Histórico vazio/.test(x.reason)));
+ assert.ok(result.reviews.some(x=>/Valor divergente/.test(x.reason)));
+ assert.equal(result.movements.some(x=>x.history==='PAGAMENTO INVÁLIDO'),false);
 });
