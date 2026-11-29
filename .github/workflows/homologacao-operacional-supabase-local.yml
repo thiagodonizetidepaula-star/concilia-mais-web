@@ -29,6 +29,11 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 2.122.1
+      - name: Regressão do BI sem IDs duplicados
+        run: |
+          node --check productivity-manual-v2.js
+          node --check app.js
+          node --test testes/bi-unique-root.test.cjs testes/bi-restauracao-lazy.test.cjs
       - name: Instância temporária sem qualquer vínculo de produção
         run: |
           set -euo pipefail
