@@ -1,0 +1,22 @@
+name: Fase 1 - Smoke público pós-publicação
+on:
+  push:
+    branches:
+      - main
+      - ci/fase1-production-smoke-20261129
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validar sintaxe do verificador
+        run: node --check scripts/production-smoke.cjs
+      - name: Validar versão publicada via HTTP público
+        run: node scripts/production-smoke.cjs
