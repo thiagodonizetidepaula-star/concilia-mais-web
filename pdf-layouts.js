@@ -228,12 +228,21 @@ function parseSicredi(pdf,origin,accountId,Core){
  const movements=[],reviews=[],rows=linesOf(pdf);
  const number=/[-+]?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}/g;
  const asCents=x=>Core.money(String(x).replace(/\s/g,''));
+ // Sicredi pode informar D/C como sufixo separado do número monetário.
+ // Um marcador C oposto a sinal negativo explícito exige revisão.
+ const signed=(raw,match,nextOffset=raw.length)=>{
+  const value=asCents(match[0]),tail=raw.slice(match.index+match[0].length,nextOffset).trim();
+  const side=tail.match(/^([DC])(?:\s|$)/i)?.[1]?.toUpperCase();
+  if(!side)return value;
+  if(side==='C'&&value<0)return NaN;
+  return side==='D'?-Math.abs(value):Math.abs(value);
+ };
  let initial=null,final=null;
  for(const row of rows){
   const raw=row.s;
   if(/\bSALDO ANTERIOR\b/i.test(raw)){
    const matches=[...raw.matchAll(number)];
-   if(matches.length)initial=asCents(matches[matches.length-1][0]);
+   if(matches.length)initial=signed(raw,matches[matches.length-1]);
    continue;
   }
   const match=raw.match(/^(\d{2}\/\d{2}\/\d{4})\s+(.+)$/);
@@ -242,7 +251,7 @@ function parseSicredi(pdf,origin,accountId,Core){
   if(values.length<2){reviews.push({origin,line:row.line,content:raw,reason:'Sicredi: colunas de valor/saldo não identificadas'});continue;}
   const amountMatch=values[values.length-2],balanceMatch=values[values.length-1];
   const description=match[2].slice(0,amountMatch.index).trim();
-  const cents=asCents(amountMatch[0]),running=asCents(balanceMatch[0]);
+  const cents=signed(raw,amountMatch,balanceMatch.index),running=signed(raw,balanceMatch);
   if(!description||!Number.isFinite(cents)||!Number.isFinite(running)){
    reviews.push({origin,line:row.line,content:raw,reason:'Sicredi: lançamento incompleto'});continue;
   }
