@@ -170,7 +170,7 @@ function confirm(company,p){
  if(receiptIds.some(id=>!id)||new Set(receiptIds).size!==receiptIds.length)
    throw Error('Comprovantes duplicados ou sem identificação; gere a prévia novamente.');
  const companyCnpj=cnpj(company.cnpj);
- if(companyCnpj.length!==14||p.receipts.some(r=>r.valid!==true||r.cnpj!==companyCnpj||!r.paymentDate||!r.paymentDate.startsWith(p.date?.slice(0,7)||'')||r.paymentDate!==p.date||!['DARF','DAS'].includes(r.type)||!Number.isSafeInteger(r.totalCents)||r.totalCents<=0))
+ if(companyCnpj.length!==14||p.receipts.some(r=>r.valid!==true||r.cnpj!==companyCnpj||!r.paymentDate||!r.paymentDate.startsWith(p.date?.slice(0,7)||'')||r.paymentDate!==p.date||!['DARF','DAS'].includes(r.type)||!Number.isSafeInteger(r.totalCents)||r.totalCents<=0||r.declared!==r.totalCents||!Array.isArray(r.lines)||!r.lines.length||r.lines.some(l=>!Number.isSafeInteger(l.cents)||l.cents<=0)||r.lines.reduce((sum,l)=>sum+l.cents,0)!==r.totalCents))
    throw Error('Comprovante inválido, de outra empresa ou de outra data; gere a prévia novamente.');
  // A mesma linha tributária nunca pode aparecer duas vezes, mesmo se
  // alguém reutilizar a proposta após alterá-la manualmente.
