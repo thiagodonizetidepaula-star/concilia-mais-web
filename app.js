@@ -1315,18 +1315,22 @@ function parseStatementWorkbook(fileBytes, origin, accountId){
        const date=convertedDate(get('date'));
        const en=get('entry'),out=get('out'),v=get('value');
        let cents;
-       if(!isBlank(en)||!isBlank(out)){
-         const e=isBlank(en)?0:Math.abs(money(en));
-         const o=isBlank(out)?0:Math.abs(money(out));
-         if(e&&o)throw Error('Entrada e saída preenchidas na mesma linha');
-         cents=e-o;
-       }else{
-         if(isBlank(v))throw Error('Valor vazio');
+       const e=isBlank(en)?0:Math.abs(money(en)),o=isBlank(out)?0:Math.abs(money(out));
+       if(e&&o)throw Error('Entrada e saída preenchidas na mesma linha');
+       const directional=e-o,hasValue=!isBlank(v);
+       if(hasValue){
+         const declared=money(v);
+         if(directional&&Math.abs(declared)!==Math.abs(directional))
+           throw Error('Valor divergente das colunas de entrada/saída; conferir extrato Excel');
+       }
+       // "0,00" nas duas colunas não pode apagar um Valor assinado válido.
+       if(directional)cents=directional;
+       else if(hasValue){
          cents=money(v);
          const dir=norm(get('kind')), suffix=String(v).trim().match(/([CD])$/i);
          if(dir==='d'||dir==='debito'||dir==='saida'||suffix?.[1]?.toUpperCase()==='D')cents=-Math.abs(cents);
          if(dir==='c'||dir==='credito'||dir==='entrada'||suffix?.[1]?.toUpperCase()==='C')cents=Math.abs(cents);
-       }
+       }else cents=0;
        if(!cents)throw Error('Valor zero');
        const party=String(get('party')??'').trim(),partyDocument=String(get('partyDocument')??'').trim();
        // O histórico bancário da coluna Lançamento é preservado integralmente,
