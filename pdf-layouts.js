@@ -251,7 +251,8 @@ function parseSicredi(pdf,origin,accountId,Core){
   if(values.length<2){reviews.push({origin,line:row.line,content:raw,reason:'Sicredi: colunas de valor/saldo não identificadas'});continue;}
   const amountMatch=values[values.length-2],balanceMatch=values[values.length-1];
   const description=match[2].slice(0,amountMatch.index).trim();
-  const cents=signed(raw,amountMatch,balanceMatch.index),running=signed(raw,balanceMatch);
+  // Regex de valores foi executada em match[2], portanto offsets são relativos ao texto sem a data.
+  const cents=signed(match[2],amountMatch,balanceMatch.index),running=signed(match[2],balanceMatch);
   if(!description||!Number.isFinite(cents)||!Number.isFinite(running)){
    reviews.push({origin,line:row.line,content:raw,reason:'Sicredi: lançamento incompleto'});continue;
   }
