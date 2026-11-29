@@ -57,9 +57,10 @@
         // Muitos bancos usam 0,00 ou traço na coluna inativa.
         const directionAmount=x=>!x||x==='-'?0:money(x);
         const inflow=directionAmount(entry),outflow=directionAmount(out);
-        if(inflow<0||outflow<0)throw Error('Entrada ou saída negativa em coluna direcional; revisar sinal no extrato');
-        if(inflow>0&&outflow>0)throw Error('Entrada e saída simultâneas; lançamento ambíguo');
-        const signedFromColumns=inflow>0?inflow:outflow>0?-outflow:0;
+        if(inflow<0)throw Error('Entrada negativa em coluna direcional; revisar reversão no extrato');
+        if(inflow>0&&outflow!==0)throw Error('Entrada e saída simultâneas; lançamento ambíguo');
+        // Algumas exportações apresentam a saída já com o sinal negativo.
+        const signedFromColumns=inflow>0?inflow:outflow!==0?-Math.abs(outflow):0;
         let cents;
         if(v){
           const declared=money(v);
