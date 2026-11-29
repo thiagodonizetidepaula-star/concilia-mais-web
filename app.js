@@ -419,6 +419,7 @@ function render(){
   renderDashboard();
   renderAssistente();
   window.ConciliaCRM?.overview?.();
+  if(document.querySelector('#biDetails')?.open)renderBIDemand();
   window.Concilia05?.render({companies:state.companies,userId:window.ConciliaCloud?.accountId?.()||''});
  }
  if(active==='importar'){if(c)autoLinkBankCodes(c);renderImport();renderAssistente();}
@@ -434,6 +435,14 @@ function render(){
  if(active==='crm')window.ConciliaCRM?.render();
  if(active==='produtividade')window.ConciliaBI?.render({companies:state.companies,userId:window.ConciliaCloud?.accountId?.()||''});
 }
+function renderBIDemand(){
+ const details=document.querySelector('#biDetails');
+ if(!details?.open)return;
+ window.ConciliaBI?.render({companies:state.companies,userId:window.ConciliaCloud?.accountId?.()||''});
+}
+document.querySelector('#biDetails')?.addEventListener('toggle',e=>{
+ if(e.target.open&&document.querySelector('#p-visao')?.classList.contains('visible'))renderBIDemand();
+});
 function renderDashboard(){const c=current();if(!c){$('#stepBanner').innerHTML='<strong>Primeiro passo:</strong> importe o plano de contas; a empresa será criada automaticamente.';$('#metrics').innerHTML='';$('#steps').innerHTML='';$('#recentFiles').innerHTML=empty('Sem empresas cadastradas.');return}
   const mv=Core.periodMovements(c,period);const balance=Core.reconcile(c,period);const acc=new Set(mv.map(x=>x.accountId));const confirmed=balance.checked.filter(x=>x.recon==='CONCILIADO').length;
   const availablePeriods=[...new Set(c.imports.filter(x=>x.type==='EXTRATO').flatMap(x=>x.periods||[]))].sort().reverse();
