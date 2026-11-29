@@ -54,3 +54,10 @@ test('senha ausente ou fraca impede criação',()=>lab(async dir=>{
  await assert.rejects(()=>crypt('encrypt',a,b),/senha forte/);
  assert.equal(fs.existsSync(b),false);
 }));
+
+test('arquivo vazio rejeitado como backup inválido',()=>lab(async dir=>{
+ const empty=path.join(dir,'empty'),destination=path.join(dir,'encrypted');
+ fs.writeFileSync(empty,'');
+ await assert.rejects(()=>crypt('encrypt',empty,destination),/backup vazio/);
+ assert.equal(fs.existsSync(destination),false);
+}));
