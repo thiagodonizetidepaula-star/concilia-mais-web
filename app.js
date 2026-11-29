@@ -1313,26 +1313,30 @@ function parseStatementWorkbook(fileBytes, origin, accountId){
      if(isBlank(get('date'))&&isBlank(get('value'))&&isBlank(get('entry'))&&isBlank(get('out')))continue;
      try{
        const date=convertedDate(get('date'));
-       if(!rawHist)throw Error('Histórico vazio');
        const en=get('entry'),out=get('out'),v=get('value');
        let cents;
-       if(!isBlank(en)||!isBlank(out)){
-         const e=isBlank(en)?0:Math.abs(money(en));
-         const o=isBlank(out)?0:Math.abs(money(out));
-         if(e&&o)throw Error('Entrada e saída preenchidas na mesma linha');
-         cents=e-o;
-       }else{
-         if(isBlank(v))throw Error('Valor vazio');
+       const e=isBlank(en)?0:Math.abs(money(en)),o=isBlank(out)?0:Math.abs(money(out));
+       if(e&&o)throw Error('Entrada e saída preenchidas na mesma linha');
+       const directional=e-o,hasValue=!isBlank(v);
+       if(hasValue){
+         const declared=money(v);
+         if(directional&&Math.abs(declared)!==Math.abs(directional))
+           throw Error('Valor divergente das colunas de entrada/saída; conferir extrato Excel');
+       }
+       // "0,00" nas duas colunas não pode apagar um Valor assinado válido.
+       if(directional)cents=directional;
+       else if(hasValue){
          cents=money(v);
          const dir=norm(get('kind')), suffix=String(v).trim().match(/([CD])$/i);
          if(dir==='d'||dir==='debito'||dir==='saida'||suffix?.[1]?.toUpperCase()==='D')cents=-Math.abs(cents);
          if(dir==='c'||dir==='credito'||dir==='entrada'||suffix?.[1]?.toUpperCase()==='C')cents=Math.abs(cents);
-       }
+       }else cents=0;
        if(!cents)throw Error('Valor zero');
        const party=String(get('party')??'').trim(),partyDocument=String(get('partyDocument')??'').trim();
        // O histórico bancário da coluna Lançamento é preservado integralmente,
        // assim como a Razão Social e o CPF/CNPJ nas colunas separadas.
        const historyFull=[rawHist,party,partyDocument].filter(Boolean).join(' | ');
+       if(!rawHist)reviews.push({origin,line:sheetName+'!'+(i+1),content:row.map(x=>String(x??'')).join(' | ').slice(0,550),reason:'Histórico vazio: conferir DRE e comprovantes antes de classificar'});
        movements.push({id:Core.id(),date,cents,history:rawHist,historyFull,statementHistory:rawHist,document:String(get('doc')??'').trim(),party,partyDocument,accountId,origin,line:sheetName+'!'+(i+1),status:'PENDENTE',counterpart:''});
      }catch(err){reviews.push({origin,line:sheetName+'!'+(i+1),content:row.map(x=>String(x??'')).join(' | ').slice(0,550),reason:err.message});}
    }

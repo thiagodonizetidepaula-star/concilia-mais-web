@@ -69,15 +69,19 @@
           cents=signedFromColumns||declared;
         }else cents=signedFromColumns;
         if(/^(saldo|saldo total|saldo anterior|total do dia|subtotal)/i.test(history))throw Error('Linha de saldo/total; revisão, não lançamento');
-        if(!history)throw Error('Histórico vazio');if(cents===0)throw Error('Valor zero requer revisão');
-        movements.push({id:id(),date:date(d),cents,history,party:get(r.data,['Contraparte','Razao social','Razão social','Favorecido','Beneficiario','Beneficiário','Nome destinatario']),accountId,origin,line:r.rowNumber,status:'PENDENTE',counterpart:''});
+        if(cents===0)throw Error('Valor zero requer revisão');
+        const movementDate=date(d);
+        // Sem descrição no banco, manter lançamento pendente para confrontar DRE.
+        // A linha também fica na revisão, sem inferir histórico ou contrapartida.
+        if(!history)reviews.push({origin,line:r.rowNumber,content:r.values.join(' | '),reason:'Histórico vazio: conferir DRE e comprovantes antes de classificar'});
+        movements.push({id:id(),date:movementDate,cents,history,party:get(r.data,['Contraparte','Razao social','Razão social','Favorecido','Beneficiario','Beneficiário','Nome destinatario']),accountId,origin,line:r.rowNumber,status:'PENDENTE',counterpart:''});
       }catch(e){reviews.push({origin,line:r.rowNumber,content:r.values.join(' | '),reason:e.message});}
     }return {movements,reviews};
   }
   function parseOfx(text,accountId,origin){const blocks=[...String(text).matchAll(/<STMTTRN>([\s\S]*?)(?:<\/STMTTRN>|(?=<STMTTRN>|<\/BANKTRANLIST>))/gi)];
     if(!blocks.length)throw Error('OFX sem lançamentos STMTTRN reconhecíveis');
     const field=(body,tag)=>{const m=body.match(new RegExp('<'+tag+'>([^\r\n<]*)','i'));return m?m[1].trim():''};
-    let movements=[],reviews=[]; for(let i=0;i<blocks.length;i++){let b=blocks[i][1];try{const cents=money(field(b,'TRNAMT'));if(!cents)throw Error('Valor zero'); const dt=date(field(b,'DTPOSTED'));const history=[field(b,'NAME'),field(b,'MEMO')].filter(Boolean).join(' — ');if(!history)throw Error('Histórico vazio');movements.push({id:id(),date:dt,cents,history,party:field(b,'NAME'),accountId,origin,line:i+1,status:'PENDENTE',counterpart:'',fitid:field(b,'FITID')});}catch(e){reviews.push({origin,line:i+1,content:b.slice(0,450),reason:e.message});}}return{movements,reviews};
+    let movements=[],reviews=[]; for(let i=0;i<blocks.length;i++){let b=blocks[i][1];try{const cents=money(field(b,'TRNAMT'));if(!cents)throw Error('Valor zero'); const dt=date(field(b,'DTPOSTED'));const history=[field(b,'NAME'),field(b,'MEMO')].filter(Boolean).join(' — ');if(!history)reviews.push({origin,line:i+1,content:b.slice(0,450),reason:'Histórico vazio: conferir DRE e comprovantes antes de classificar'});movements.push({id:id(),date:dt,cents,history,party:field(b,'NAME'),accountId,origin,line:i+1,status:'PENDENTE',counterpart:'',fitid:field(b,'FITID')});}catch(e){reviews.push({origin,line:i+1,content:b.slice(0,450),reason:e.message});}}return{movements,reviews};
   }
   function parseLedger(rows,origin) {let entries=[],reviews=[];for(const r of mapped(rows))try{
     const dt=date(get(r.data,['Data']));const debit=get(r.data,['Debito','Débito','Conta debito','Codigo debito','Cod. conta debito']); const credit=get(r.data,['Credito','Crédito','Conta credito','Codigo credito','Cod. conta credito']);const cents=Math.abs(money(get(r.data,['Valor','R$'])));
