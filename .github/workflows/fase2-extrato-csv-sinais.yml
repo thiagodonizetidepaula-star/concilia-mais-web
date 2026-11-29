@@ -6,6 +6,7 @@ on:
       - feature/fase2-validacao-extrato-sinais-20261129
       - feature/fase2-extratos-sem-historico-20261129
       - test/fase2-dre-conciliacao-20261129
+      - feature/fase2-sicredi-caixa-saldos-20261129
       - test/fase2-integracao-contabil-20261129
   workflow_dispatch:
 permissions:
@@ -23,7 +24,8 @@ jobs:
         run: |
           node --check core.js
           node --check app.js
-          node --test testes/fase2-extrato-csv-sinais.test.cjs testes/fase2-fluxo-contabil-integrado.test.cjs testes/fase2-extratos-sem-historico.test.cjs testes/fase2-dre-integracao.test.cjs
+          node --check pdf-layouts.js
+          node --test testes/fase2-extrato-csv-sinais.test.cjs testes/fase2-fluxo-contabil-integrado.test.cjs testes/fase2-extratos-sem-historico.test.cjs testes/fase2-dre-integracao.test.cjs testes/fase2-caixa-sicredi-saldos.test.cjs
       - name: Testes de regressão dos módulos contábeis
         run: |
           node --test testes/bi-restauracao-lazy.test.cjs testes/bi-unique-root.test.cjs testes/carteira-dropdown-empresas.test.cjs testes/performance-crm-carteira.test.cjs testes/melhoria05-integral.test.cjs testes/melhoria05-nucleo.test.cjs testes/dashboard-bi-integrado.test.cjs testes/refinamentos-ciclo01-04.test.cjs testes/tracking-melhoria04.test.cjs testes/crm-melhoria03.test.cjs testes/document-management-melhoria02.test.cjs testes/carteira-clientes-etapa01.test.cjs testes/plano-dominio-t-vazio.test.cjs testes/auditoria-detalhada.test.cjs testes/multibancos-pdf.test.cjs testes/restaurar-tudo.test.cjs testes/admin-rbac.test.cjs testes/identidade-conciliar-plus.test.cjs
