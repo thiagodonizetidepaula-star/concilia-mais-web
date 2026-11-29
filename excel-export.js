@@ -118,8 +118,10 @@ function report(core,company,period){
   }
   const cp=dasAccountCode(m)||String(m.counterpart||''),valid=!!plan.get(cp)?.analytic;
   const confirmed=(!!dasAccountCode(m)||m.status==='CONFIRMADO')&&valid&&!!bankCode&&cp!==bankCode&&m.status!=='PENDENTE_DUPLICIDADE';
-  const proposedCode=String(m.suggested||'');const proposed=!confirmed&&m.status!=='PENDENTE_DUPLICIDADE'&&!(m.historicalCodeConflict||[]).length&&!!bankCode&&proposedCode!==bankCode&&!!plan.get(proposedCode)?.analytic;
-  const effectiveCp=confirmed?cp:proposed?proposedCode:'';
+  // A aba Extrato_Classificado pode ser reutilizada como entrada no Domínio.
+  // Nela SOMENTE contrapartidas confirmadas podem preencher códigos; sugestões
+  // permanecem na aba Conferencia/Detalhamento_Financeiro para aprovação humana.
+  const effectiveCp=confirmed?cp:'';
   const debit=effectiveCp?(m.cents>0?bankCode:effectiveCp):(m.cents>0?bankCode:'');
   const credit=effectiveCp?(m.cents>0?effectiveCp:bankCode):(m.cents<0?bankCode:'');
   bankOnly.push([dateBR(m.date),debit,credit,number(m.cents/100),formulaText(cleanStatementHistory(m))]);
