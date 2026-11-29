@@ -112,7 +112,12 @@ jobs:
           trap 'kill $SERVER_PID || true' EXIT
           sleep 2
           node testes/homologacao-real-supabase.cjs 2>&1 | tee .homologacao/auth-integracao.log
-          node testes/homologacao-melhoria05.cjs 2>&1 | tee .homologacao/etapa05-integracao.log
+          # Homologação 05 pertence ao segundo ciclo não publicado; não é requisito da Fase 1.
+          if [[ "${TEST_SUPABASE_URL}" != "http://127.0.0.1:54321" || "${DB_URL}" != *"127.0.0.1:54322"* ]]; then
+            echo 'BLOQUEADO: teste de recuperação permitido apenas em Postgres local' >&2
+            exit 1
+          fi
+          psql "${DB_URL}" -X -v ON_ERROR_STOP=1 -f testes/fase1-restauracao-postgresql-efemero.sql 2>&1 | tee .homologacao/recuperacao-postgres.log
       - name: Evidências - somente laboratório isolado
         if: always()
         uses: actions/upload-artifact@v4
@@ -120,7 +125,7 @@ jobs:
           name: homologacao-operacional-carteira-supabase-local
           path: |
             .homologacao/auth-integracao.log
-            .homologacao/etapa05-integracao.log
+            .homologacao/recuperacao-postgres.log
             ${{ runner.temp }}/melhoria05-auth-desktop.png
             ${{ runner.temp }}/melhoria05-auth-mobile.png
             ${{ runner.temp }}/carteira-real-auth-desktop.png
