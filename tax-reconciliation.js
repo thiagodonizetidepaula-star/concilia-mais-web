@@ -50,7 +50,7 @@ function totalFromNearbyLines(lines,index){
  return values.length===4&&values.every(Number.isInteger)?values[3]:null;
 }
 function parseReceipts(pdf,fileName='Comprovantes RFB.pdf'){
- const groups=new Map(),reviews=[];
+ const groups=new Map(),reviews=[],invalidDocs=new Set();
  const pages=new Map();
  for(const row of pdf.lines||[]){const p=row.page||1;if(!pages.has(p))pages.set(p,[]);pages.get(p).push(t(row.content));}
  for(const [page,lines] of pages){
@@ -80,12 +80,21 @@ function parseReceipts(pdf,fileName='Comprovantes RFB.pdf'){
   const totalLine=end>=0?lines[end]:'';
   const totalMatch=totalLine.match(/([\d.]+,\d{2})\s*$/);
   const declared=totalFromGeometry(pdf.items,page)??(totalMatch?money(totalMatch[1]):totalFromNearbyLines(lines,end));
-  if(!groups.has(docNo))groups.set(docNo,{id:docNo,type:kind,cnpj:cnpj(documentCnpj),paymentDate:paidDate,apuracao,file:fileName,lines:[],pages:[],declared:null});
+  // Documento contraditório não pode reaparecer como válido em páginas posteriores.
+  if(invalidDocs.has(docNo))continue;
+  if(!groups.has(docNo))groups.set(docNo,{id:docNo,type:kind,cnpj:cnpj(documentCnpj),paymentDate:paidDate,apuracao,file:fileName,lines:[],pages:[],declared:null,conflicting:false});
   const receipt=groups.get(docNo);
-  if(receipt.type!==kind||receipt.cnpj!==cnpj(documentCnpj)||receipt.paymentDate!==paidDate){reviews.push('Documento '+docNo+': páginas divergentes; revisar.');groups.delete(docNo);continue;}
+  if(receipt.type!==kind||receipt.cnpj!==cnpj(documentCnpj)||receipt.paymentDate!==paidDate){
+    reviews.push('Documento '+docNo+': páginas divergentes; revisar.');
+    invalidDocs.add(docNo);groups.delete(docNo);continue;
+  }
+  if(declared!==null&&receipt.declared!==null&&receipt.declared!==declared){
+    reviews.push('Documento '+docNo+': totais divergentes; documento bloqueado.');
+    invalidDocs.add(docNo);groups.delete(docNo);continue;
+  }
   receipt.lines.push(...entries);
   receipt.pages.push(page);
-  if(declared!==null){if(receipt.declared!==null&&receipt.declared!==declared)reviews.push('Documento '+docNo+': totais divergentes.');receipt.declared=declared;}
+  if(declared!==null)receipt.declared=declared;
  }
  const receipts=[];
  for(const receipt of groups.values()){
