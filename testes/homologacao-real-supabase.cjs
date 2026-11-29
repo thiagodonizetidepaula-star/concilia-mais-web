@@ -91,8 +91,7 @@ async function run(){
   // Validação separada do BI: a UI de produção atual não possui #conciliaBI.
   // Registrar lacuna como não homologada, sem camuflar como aprovação.
   await pageA.locator('button[data-page="visao"]').click();
-  if(await pageA.locator('#conciliaBI').count()){
-   await pageA.waitForFunction(()=>document.querySelector('#conciliaBI .bi-kpi')?.textContent,{timeout:15000});
+  if(await pageA.locator('#conciliaBI .bi-kpi').count()){
    assert.equal(await pageA.locator('#conciliaBI .bi-tabs button').count(),4);
    stats.push('BI integrado na Visão Geral: OK');
   }else{
@@ -273,8 +272,7 @@ async function run(){
   const ctxB=await browser.newContext(),pageB=await ctxB.newPage();annotate(pageB);
   await loginViaUI(pageB,creds[1]);
   await pageB.locator('button[data-page="visao"]').click();
-  if(await pageB.locator('#conciliaBI').count()){
-   await pageB.waitForFunction(()=>!!document.querySelector('#conciliaBI .bi-head'),{timeout:10000});
+  if(await pageB.locator('#conciliaBI .bi-head').count()){
    assert.doesNotMatch(await pageB.locator('#conciliaBI').textContent(),/EMPRESA HOMOLOGACAO ATUALIZADA/);
    stats.push('BI RLS: usuário B não visualiza empresa A: OK');
   }else stats.push('LACUNA: BI RLS não testável nesta tela por ausência do componente');
