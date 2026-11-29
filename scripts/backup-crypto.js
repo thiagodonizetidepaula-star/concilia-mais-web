@@ -29,7 +29,8 @@ async function crypt(mode,input,output){
  const pass=process.env[PASS_ENV];
  if(!pass||Buffer.byteLength(pass,'utf8')<16)reject('Defina senha forte (mínimo 16 bytes) em '+PASS_ENV+'. Não informe a senha na linha de comando.');
  const {a,b,stat}=await validate(input,output);
- if(mode==='decrypt'&&stat.size<HEADER+TAG)reject('Backup truncado.');
+ if(mode==='encrypt'&&stat.size===0)reject('Não é permitido criptografar um backup vazio.');
+ if(mode==='decrypt'&&stat.size<=HEADER+TAG)reject('Backup truncado ou sem conteúdo.');
  const tmp=b+'.partial-'+crypto.randomBytes(8).toString('hex');
  let created=false;
  try{
