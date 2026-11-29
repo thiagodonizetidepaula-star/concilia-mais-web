@@ -50,8 +50,27 @@ async function importPlan(page,pdf){
 }
 async function walletCount(page,expected){
  await page.locator('button[data-page="carteira"]').click();
+ const picker=page.locator('#walletPick');
+ await picker.waitFor({state:'visible',timeout:20000});
+ if(expected===1){
+  await page.waitForFunction(()=>document.querySelectorAll('#walletPick option').length>1,{timeout:20000});
+  const first=await picker.locator('option').nth(1).getAttribute('value');
+  await picker.selectOption(first);
+ }else if(expected!==0)throw Error('A carteira otimizada exibe no máximo um cartão.');
  await page.waitForFunction(n=>document.querySelectorAll('.wallet-client-card').length===n,expected,{timeout:20000});
  assert.equal(await page.locator('.wallet-client-card').count(),expected);
+}
+async function openCrmExtras(page){
+ const panel=page.locator('#crmPanel details.crm-extra-panel');
+ if(await panel.count()&&!(await panel.evaluate(e=>e.open)))await panel.locator('summary').click();
+}
+async function selectWalletMatch(page,query,expected=1){
+ await page.locator('#walletSearch').fill(query);
+ const picker=page.locator('#walletPick');
+ if(expected===0){assert.equal(await page.locator('.wallet-client-card').count(),0);return;}
+ await page.waitForFunction(()=>document.querySelectorAll('#walletPick option').length>1,{timeout:10000});
+ await picker.selectOption(await picker.locator('option').nth(1).getAttribute('value'));
+ assert.equal(await page.locator('.wallet-client-card').count(),1);
 }
 async function checkStored(user,expected){
  const rows=await api('/rest/v1/user_workspaces?select=user_id,payload,revision&user_id=eq.'+user.id,{accessToken:user.token});
@@ -69,22 +88,28 @@ async function run(){
   await loginViaUI(pageA,creds[0]);stats.push('UI: login real usuário A no ConCiliar+: OK');
   await importPlan(pageA,path.join(dataDir,'plano-dominio-homologacao.pdf'));
   await walletCount(pageA,1);
-  // Painel BI integrado: somente dados da conta autenticada, sem atualizar tabelas de produção.
+  // A correção publicada deve manter o BI recolhido e renderizar só após abrir.
   await pageA.locator('button[data-page="visao"]').click();
-  await pageA.waitForFunction(()=>document.querySelector('#conciliaBI .bi-kpi')?.textContent,{timeout:15000});
-  assert.equal(await pageA.locator('#conciliaBI .bi-tabs button').count(),4,'Quatro perspectivas integradas');
-  assert.equal(await pageA.locator('#conciliaBI [data-bi-filter]').count(),4,'Filtros reais de competência/empresa/pesquisa');
-  assert.match(await pageA.locator('#conciliaBI .bi-head').textContent(),/1 empresas visíveis/);
-  await pageA.locator('[data-bi-tab="tecnologia"]').click();
-  assert.match(await pageA.locator('#conciliaBI').textContent(),/Taxa de automação/);
-  await pageA.locator('[data-bi-tab="empresa"]').click();
-  assert.match(await pageA.locator('#conciliaBI').textContent(),/Movimentações por empresa/);
-  await pageA.locator('[data-bi-filter="search"]').fill('empresa-inexistente-xx');
-  assert.match(await pageA.locator('#conciliaBI .bi-head').textContent(),/0 empresas visíveis/);
-  await pageA.locator('[data-bi-reset]').click();
-  assert.match(await pageA.locator('#conciliaBI .bi-head').textContent(),/1 empresas visíveis/);
-  stats.push('BI integrado: login real, 4 perspectivas, filtros e cálculo de carteira autorizada: OK');
-  await pageA.locator('button[data-page="carteira"]').click();
+  const bi=pageA.locator('#biDetails'),biRoot=pageA.locator('#conciliaBI');
+  assert.equal(await bi.count(),1,'Visão Geral deve conter o painel BI');
+  assert.equal(await bi.evaluate(el=>el.open),false,'BI recolhido inicialmente');
+  assert.equal(await biRoot.locator('.bi-kpi').count(),0,'Não calcular dashboard oculto');
+  await bi.locator('summary').click();
+  await pageA.waitForFunction(()=>!!document.querySelector('#conciliaBI .bi-kpi'),{timeout:15000});
+  assert.equal(await biRoot.locator('[data-bi-tab]').count(),4,'Quatro perspectivas de BI');
+  assert.equal(await biRoot.locator('[data-bi-filter]').count(),4,'Quatro filtros de BI');
+  assert.match(await biRoot.locator('.bi-head').textContent(),/1 empresas visíveis/);
+  await biRoot.locator('[data-bi-tab="tecnologia"]').click();
+  assert.match(await biRoot.textContent(),/Taxa de automação/);
+  await biRoot.locator('[data-bi-tab="empresa"]').click();
+  assert.match(await biRoot.textContent(),/Movimentações por empresa/);
+  await biRoot.locator('[data-bi-filter="search"]').fill('empresa-inexistente-xx');
+  assert.match(await biRoot.locator('.bi-head').textContent(),/0 empresas visíveis/);
+  await biRoot.locator('[data-bi-reset]').click();
+  assert.match(await biRoot.locator('.bi-head').textContent(),/1 empresas visíveis/);
+  assert.equal(await pageA.locator('.romeiro-ledger-board').isVisible(),false,'Relatório de lançamentos deve permanecer oculto');
+  stats.push('BI pós-publicação: recolhido inicialmente, 4 perspectivas, filtros, carteira autorizada e relatório antigo oculto: OK');
+  await walletCount(pageA,1);
   await pageA.locator('.wallet-client-card').first().waitFor({state:'visible',timeout:10000});
   stats.push('PDF digital com layout do Domínio: importação por botão existente e cadastro na carteira: OK');
   const c=pageA.locator('.wallet-client-card').first();
@@ -117,6 +142,7 @@ async function run(){
   assert.ok(companies[0].documentHistory[activePeriod].updatedAt);
   stats.push('Documentos: edição de status Cobrado, observação e autor persistida no Supabase: OK');
   await pageA.locator('button[data-page="crm"]').click();
+  await openCrmExtras(pageA);
   await pageA.locator('#crmPanel [data-crm-config="edit"]').click();
   await pageA.locator('[data-crm-setting="reminder1"]').fill('5');
   await pageA.locator('#crmPanel [data-crm-config="cancel"]').click();
@@ -233,16 +259,12 @@ async function run(){
   assert.ok(opCompany?.movements?.some(m=>m.id==='auto-refino-e2e-1'&&m.status==='CONFIRMADO'&&m.counterpart==='10000'),'Movimento confirmado foi gravado no backend');
   stats.push('Refinamento Excel: confirmação sem segundo clique e persistência REAL das movimentações e aprendizagem no Supabase local: OK');
   await pageA.locator('button[data-page="carteira"]').click();
-  await pageA.locator('#walletSearch').fill('HOMOLOGACAO');
-  assert.equal(await pageA.locator('.wallet-client-card').count(),1);
-  await pageA.locator('#walletSearch').fill('007');
-  assert.equal(await pageA.locator('.wallet-client-card').count(),1,'Código Domínio parcial com zeros à esquerda');
-  await pageA.locator('#walletSearch').fill('11.222.333/0001-81');
-  assert.equal(await pageA.locator('.wallet-client-card').count(),1,'CNPJ formatado');
-  await pageA.locator('#walletSearch').fill('zzzzz-nao-encontra');
-  assert.equal(await pageA.locator('.wallet-client-card').count(),0);
+  await selectWalletMatch(pageA,'HOMOLOGACAO');
+  await selectWalletMatch(pageA,'007');
+  await selectWalletMatch(pageA,'11.222.333/0001-81');
+  await selectWalletMatch(pageA,'zzzzz-nao-encontra',0);
   await pageA.locator('[data-wallet="clear-search"]').click();
-  assert.equal(await pageA.locator('.wallet-client-card').count(),1);
+  assert.equal(await pageA.locator('.wallet-client-card').count(),0,'Limpar busca não reabre cartão automaticamente');
   stats.push('Refinamento Carteira: pesquisa parcial e limpeza retornam resultados corretos: OK');
   await pageA.locator('button[data-page="crm"]').click();
   if(await pageA.locator('[data-crm-action="back"]').count())await pageA.locator('[data-crm-action="back"]').click();
@@ -262,15 +284,18 @@ async function run(){
   const ctxB=await browser.newContext(),pageB=await ctxB.newPage();annotate(pageB);
   await loginViaUI(pageB,creds[1]);
   await pageB.locator('button[data-page="visao"]').click();
-  await pageB.waitForFunction(()=>!!document.querySelector('#conciliaBI .bi-head'),{timeout:10000});
-  assert.doesNotMatch(await pageB.locator('#conciliaBI').textContent(),/EMPRESA HOMOLOGACAO ATUALIZADA/,'BI não revela empresa do usuário A');
-  stats.push('BI RLS: usuário B não visualiza os dados do usuário A: OK');
+  await pageB.locator('#biDetails summary').click();
+  await pageB.waitForFunction(()=>!!document.querySelector('#conciliaBI .bi-head'),{timeout:15000});
+  assert.doesNotMatch(await pageB.locator('#conciliaBI').textContent(),/EMPRESA HOMOLOGACAO ATUALIZADA/,'BI deve isolar carteira de A');
+  assert.match(await pageB.locator('#conciliaBI .bi-head').textContent(),/1 empresas visíveis/);
+  stats.push('BI RLS real: usuário B só visualiza sua empresa e não a de A: OK');
   await walletCount(pageB,1); // Uma empresa própria criada via RPC, nunca a empresa de A.
   assert.doesNotMatch(await pageB.locator('#walletPanel').textContent(),/EMPRESA HOMOLOGACAO ATUALIZADA/);
   await pageB.locator('button[data-page="documentos"]').click();
   assert.doesNotMatch(await pageB.locator('#documentsPanel').textContent(),/Cobrança manual fictícia/);
   assert.doesNotMatch(await pageB.locator('#documentsPanel').textContent(),/financeiro@empresa-ficticia.test/);
   await pageB.locator('button[data-page="crm"]').click();
+  await openCrmExtras(pageB);
   assert.doesNotMatch(await pageB.locator('#crmPanel').textContent(),/Cobrança E2E registrada manualmente/);
   assert.equal(await pageB.locator('#crmPanel [data-crm-setting="charge1"]').inputValue(),'15');
   await pageB.locator('#crmPanel [data-crm-config="edit"]').click();

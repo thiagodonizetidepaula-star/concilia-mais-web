@@ -433,7 +433,7 @@ function render(){
  if(active==='carteira')window.ConciliaWallet?.render();
  if(active==='documentos')window.ConciliaDocuments?.render();
  if(active==='crm')window.ConciliaCRM?.render();
- if(active==='produtividade')window.ConciliaBI?.render({companies:state.companies,userId:window.ConciliaCloud?.accountId?.()||''});
+ // O BI pertence à Visão Geral e só é renderizado sob demanda; a tela de produtividade conserva sua medição própria.
 }
 function renderBIDemand(){
  const details=document.querySelector('#biDetails');
