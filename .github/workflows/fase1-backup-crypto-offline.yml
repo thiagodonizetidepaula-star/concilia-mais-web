@@ -2,6 +2,7 @@ name: Fase 1 - Ensaio offline backup criptografado
 on:
   push:
     branches:
+      - main
       - feature/fase1-backup-criptografado-offline-20261129
       - audit/fase1-pg-dump-restore-full-20261129
   workflow_dispatch:
