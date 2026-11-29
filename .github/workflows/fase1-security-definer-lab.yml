@@ -1,0 +1,18 @@
+name: Fase 1 - Auditoria de permissoes isolada
+on:
+  push:
+    branches:
+      - audit/fase1-security-definer-rls-lab-20261129
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  seguranca:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar funções privilegiadas no Postgres 17 fictício
+        env:
+          CONCILIAR_LAB_ONLY: '1'
+        run: bash scripts/fase1-test-security-definer.sh
