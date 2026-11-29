@@ -61,3 +61,29 @@ test('arquivo vazio rejeitado como backup inválido',()=>lab(async dir=>{
  await assert.rejects(()=>crypt('encrypt',empty,destination),/backup vazio/);
  assert.equal(fs.existsSync(destination),false);
 }));
+
+test('duas criptografias concorrentes nunca sobrescrevem o mesmo destino',()=>lab(async dir=>{
+ const a=path.join(dir,'fake'),b=path.join(dir,'encrypted');
+ fs.writeFileSync(a,Buffer.alloc(131072,7));
+ const results=await Promise.allSettled([crypt('encrypt',a,b),crypt('encrypt',a,b)]);
+ assert.equal(results.filter(x=>x.status==='fulfilled').length,1);
+ assert.equal(results.filter(x=>x.status==='rejected').length,1);
+ assert.match(String(results.find(x=>x.status==='rejected').reason),/EEXIST|já existe/);
+ const restored=path.join(dir,'restore');
+ await crypt('decrypt',b,restored);
+ assert.deepEqual(fs.readFileSync(restored),fs.readFileSync(a));
+}));
+test('origem e destino ligados ao mesmo inode são rejeitados',()=>lab(async dir=>{
+ const a=path.join(dir,'fake'),alias=path.join(dir,'alias');
+ fs.writeFileSync(a,'FICTICIO');
+ fs.linkSync(a,alias);
+ await assert.rejects(()=>crypt('encrypt',a,alias),/mesmo arquivo/);
+ assert.equal(fs.readFileSync(alias,'utf8'),'FICTICIO');
+}));
+test('arquivo de origem simbólico é rejeitado',()=>lab(async dir=>{
+ const a=path.join(dir,'fake'),alias=path.join(dir,'alias'),b=path.join(dir,'encrypted');
+ fs.writeFileSync(a,'FICTICIO');
+ fs.symlinkSync(a,alias);
+ await assert.rejects(()=>crypt('encrypt',alias,b),/arquivo local regular/);
+ assert.equal(fs.existsSync(b),false);
+}));
