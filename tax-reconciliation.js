@@ -163,12 +163,38 @@ function matches(company,period,receipts){
  return {proposals:safe,issues};
 }
 function confirm(company,p){
+ // A proposta é transitória e pode ficar desatualizada se o extrato ou os
+ // comprovantes mudarem entre a prévia e a confirmação.
+ if(!Array.isArray(p?.receipts)||!p.receipts.length||!Array.isArray(p.lines))throw Error('Proposta tributária incompleta; gere a prévia novamente.');
+ const receiptIds=p.receipts.map(r=>String(r?.id||''));
+ if(receiptIds.some(id=>!id)||new Set(receiptIds).size!==receiptIds.length)
+   throw Error('Comprovantes duplicados ou sem identificação; gere a prévia novamente.');
+ const companyCnpj=cnpj(company.cnpj);
+ if(companyCnpj.length!==14||p.receipts.some(r=>r.valid!==true||r.cnpj!==companyCnpj||!r.paymentDate||!r.paymentDate.startsWith(p.date?.slice(0,7)||'')||r.paymentDate!==p.date||!['DARF','DAS'].includes(r.type)||!Number.isSafeInteger(r.totalCents)||r.totalCents<=0))
+   throw Error('Comprovante inválido, de outra empresa ou de outra data; gere a prévia novamente.');
+ // A mesma linha tributária nunca pode aparecer duas vezes, mesmo se
+ // alguém reutilizar a proposta após alterá-la manualmente.
+ const expected=suggestedLines(company,p.receipts);
+ const expectedAmounts=new Map();
+ for(const line of expected){
+  const key=[line.receiptId,line.revenueCode,line.description,line.cents].join('|');
+  expectedAmounts.set(key,(expectedAmounts.get(key)||0)+1);
+ }
+ if(p.lines.length!==expected.length)throw Error('Parcelas tributárias divergentes do comprovante original.');
+ for(const line of p.lines){
+  const key=[line.receiptId,line.revenueCode,line.description,line.cents].join('|');
+  const count=expectedAmounts.get(key)||0;
+  if(!count)throw Error('Parcelas tributárias divergentes do comprovante original.');
+  expectedAmounts.set(key,count-1);
+ }
+ if(p.receipts.reduce((sum,r)=>sum+r.totalCents,0)!==p.lines.reduce((sum,l)=>sum+l.cents,0))
+   throw Error('A soma das parcelas não corresponde aos comprovantes.');
  const movement=(company.movements||[]).find(m=>m.id===p.movementId);
  if(!movement||movement.status==='PENDENTE_DUPLICIDADE'||movement.status==='CONFIRMADO'||movement.cents>=0||(company.transfers||[]).some(t=>t.status==='CONFIRMADA'&&(t.outId===movement.id||t.inId===movement.id)))throw Error('O pagamento já está classificado, em transferência ou tem duplicidade. Revise a classificação anterior antes de separar.');
  if((company.taxSplits||[]).some(x=>x.movementId===movement.id&&x.status==='CONFIRMADA'))throw Error('Este pagamento já foi separado.');
  const account=(company.accounts||[]).find(a=>a.id===movement.accountId),bank=String(account?.chartCode||'');
  if(!bank||bank!==p.bankCode||!company.plan.some(x=>x.analytic&&String(x.code)===bank))throw Error('Código bancário divergente do plano.');
- const ids=p.receipts.map(r=>r.id);
+ const ids=receiptIds;
  if((company.taxSplits||[]).some(x=>(company.movements||[]).some(m=>m.id===x.movementId)&&(x.receiptIds||[]).some(id=>ids.includes(id))))throw Error('Um comprovante já foi utilizado.');
  const total=p.lines.reduce((n,l)=>n+l.cents,0);
  if(!p.lines.length||total!==-movement.cents||p.lines.some(l=>!l.code||l.code===bank||!company.plan.some(a=>a.analytic&&String(a.code)===String(l.code))))
