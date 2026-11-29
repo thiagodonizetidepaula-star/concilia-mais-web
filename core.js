@@ -52,10 +52,22 @@
   function parseStatementCsv(rows,accountId,origin){let movements=[],reviews=[];for(const r of mapped(rows)){
       try {const d=get(r.data,['Data','Data lancamento','Data do lançamento','Data movimento','Dt movimento','Data transação']);
         const history=get(r.data,['Historico','Histórico','Descrição','Descricao','Lançamentos','Lancamentos','Memo','Nome']);
-        let v=get(r.data,['Valor','Valor R$','R$','Amount','Movimentação','Movimentacao']);
-        const entry=get(r.data,['Entrada','Credito','Crédito']);const out=get(r.data,['Saida','Saída','Debito','Débito']);
-        if(!v && (entry||out))v=entry||out;
-        let cents=money(v);if(!entry&&out&&cents>0)cents=-cents;
+        const v=get(r.data,['Valor','Valor R'+String.fromCharCode(36),'R'+String.fromCharCode(36),'Amount','Movimentação','Movimentacao']);
+        const entry=get(r.data,['Entrada','Credito','Crédito']),out=get(r.data,['Saida','Saída','Debito','Débito']);
+        // Muitos bancos usam 0,00 ou traço na coluna inativa.
+        const directionAmount=x=>!x||x==='-'?0:money(x);
+        const inflow=directionAmount(entry),outflow=directionAmount(out);
+        if(inflow<0)throw Error('Entrada negativa em coluna direcional; revisar reversão no extrato');
+        if(inflow>0&&outflow!==0)throw Error('Entrada e saída simultâneas; lançamento ambíguo');
+        // Algumas exportações apresentam a saída já com o sinal negativo.
+        const signedFromColumns=inflow>0?inflow:outflow!==0?-Math.abs(outflow):0;
+        let cents;
+        if(v){
+          const declared=money(v);
+          if(signedFromColumns&&Math.abs(declared)!==Math.abs(signedFromColumns))
+            throw Error('Valor divergente das colunas de entrada/saída; conferir extrato');
+          cents=signedFromColumns||declared;
+        }else cents=signedFromColumns;
         if(/^(saldo|saldo total|saldo anterior|total do dia|subtotal)/i.test(history))throw Error('Linha de saldo/total; revisão, não lançamento');
         if(!history)throw Error('Histórico vazio');if(cents===0)throw Error('Valor zero requer revisão');
         movements.push({id:id(),date:date(d),cents,history,party:get(r.data,['Contraparte','Razao social','Razão social','Favorecido','Beneficiario','Beneficiário','Nome destinatario']),accountId,origin,line:r.rowNumber,status:'PENDENTE',counterpart:''});
