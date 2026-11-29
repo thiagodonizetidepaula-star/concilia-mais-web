@@ -97,13 +97,19 @@ function contasLinhas(core,c,period){
   else if(validated||proposed){const cp=String(validated?m.counterpart:m.suggested);debit=m.cents>0?bankCode:cp;credit=m.cents>0?cp:bankCode;status=validated?'CÓDIGOS CONFIRMADOS':'SUGESTÃO A CONFERIR';tone=validated?'green':'yellow';detail=validated?'Contrapartida aprovada pelo operador':'Código sugerido; exige confirmação manual';}
   else {debit=m.cents>0?bankCode:'';credit=m.cents<0?bankCode:'';}
   if(journal?.recon==='AMBIGUO'){status='DIVERGÊNCIA NO RAZÃO';tone='red';detail='Há mais de um lançamento contábil com a mesma chave';}
-  return [{date:m.date,bank:bank?.bank||'',debit,credit,cents:m.cents,history:['SUGERIDA','CATEGORIA_COMPARTILHADA','AGRUPADA'].includes(m.financialMatch)&&(m.financialCategory||m.financialDescription)?String(m.financialCategory||m.financialDescription).replace(/^\s*(?:Controle(?: financeiro)?\s*:\s*)?/i,'').replace(/^\s*\d+(?:\.\d+)*\s*[-–.]?\s*/,'').trim():m.history,party:m.party||'',origin:m.origin||'',status,tone,detail,recon:journal?.recon||'NÃO COMPARADO'}];
+  // O PDF deve manter SEMPRE a descrição bancária original; a DRE é apenas
+  // sugestão complementar e não pode substituir silenciosamente o histórico.
+  const history=String(m.historyFull||m.statementHistory||m.history||'').trim();
+  const suggestion=['SUGERIDA','CATEGORIA_COMPARTILHADA','AGRUPADA'].includes(m.financialMatch)
+   ?String(m.financialDescription||m.financialCategory||'').trim():'';
+  if(suggestion&&!history.includes(suggestion))detail+=(detail?' • ':'')+'Sugestão DRE (não confirmada): '+suggestion;
+  return [{date:m.date,bank:bank?.bank||'',debit,credit,cents:m.cents,history,party:m.party||'',origin:m.origin||'',status,tone,detail,recon:journal?.recon||'NÃO COMPARADO'}];
  });
 }
 function relatorioHtml(core,c,period){
  const s=analisar(core,c,period);if(!s.total)throw Error('Importe pelo menos um extrato da competência antes de gerar o PDF.');
  const rows=contasLinhas(core,c,period);
- const tr=rows.map(x=>'<tr class="'+x.tone+'"><td>'+esc(dataBR(x.date))+'</td><td>'+esc(x.bank)+'</td><td class="num">'+esc(x.debit||'—')+'</td><td class="num">'+esc(x.credit||'—')+'</td><td class="num">'+esc(moeda(x.cents))+'</td><td>'+esc(x.history)+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.origin)+'</td></tr>').join('');
+ const tr=rows.map(x=>'<tr class="'+x.tone+'"><td>'+esc(dataBR(x.date))+'</td><td>'+esc(x.bank)+'</td><td class="num">'+esc(x.debit||'—')+'</td><td class="num">'+esc(x.credit||'—')+'</td><td class="num">'+esc(moeda(x.cents))+'</td><td>'+esc(x.history)+(x.detail?'<div class="subtitle">'+esc(x.detail)+'</div>':'')+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.origin)+'</td></tr>').join('');
  const ad=typeof globalThis!=='undefined'&&globalThis.ConciliaAuditoria?globalThis.ConciliaAuditoria.audit(core,c,period):null;
  const warnings=ad?.events||[];
  const auditRows=warnings.map(e=>'<tr class="'+(e.tone==='red'?'red':'yellow')+'"><td>'+esc(dataBR(e.date))+'</td><td>'+esc(e.bank)+'</td><td>'+esc(e.sourceBank||'—')+' → '+esc(e.targetBank||'—')+'</td><td>'+esc(e.debit||'—')+' / '+esc(e.credit||'—')+'</td><td class="num">'+esc(moeda(e.cents))+'</td><td>'+esc(e.type.replaceAll('_',' '))+'</td><td>'+esc(e.evidence)+'</td><td>'+esc(e.action)+'</td></tr>').join('');

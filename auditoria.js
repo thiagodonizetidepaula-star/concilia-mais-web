@@ -17,7 +17,15 @@ function audit(Core,company,period){
  const canCompareByHistory=m=>m.status!=='CONFIRMADO'&&m.status!=='PENDENTE_DUPLICIDADE'&&!checkedByMovement.has(m.id);
  const knownCode=x=>plan.has(String(x||''))?String(x):'';
  const identifier=(m)=>m?.id||m?.line||'';
- const detail=(m)=>[m.history,m.party].filter(Boolean).join(' • ').slice(0,400);
+ // Preserva o histórico completo original, identificação do favorecido e documento.
+ // O relatório de divergências precisa permitir localizar a linha exata no extrato.
+ const detail=m=>{
+  const full=String(m.historyFull||m.statementHistory||m.history||'').trim();
+  const party=String(m.party||'').trim();
+  const document=String(m.partyDocument||m.document||m.documentNo||'').trim();
+  return [full,party&&!full.includes(party)?party:'',document&&!full.includes(document)?document:''].filter(Boolean).join(' • ').slice(0,700);
+ };
+ const sourceOf=m=>[m.origin,m.line?'linha '+m.line:''].filter(Boolean).join(' • ');
  const candidateOf=(m)=>{const b=byId.get(m.accountId),bankCode=knownCode(b?.chartCode),cp=knownCode(m.status==='CONFIRMADO'?m.counterpart:'');return {debit:m.cents>0?bankCode:cp,credit:m.cents<0?bankCode:cp};};
  const latestFor=(code)=>{const targeted=versions.filter(v=>String(v.accountCode||'')===String(code)).at(-1);if(targeted)return{entries:(targeted.entries||[]).filter(e=>String(e.debit)===code||String(e.credit)===code),source:targeted.file,version:targeted};
   const general=versions.filter(v=>!v.accountCode).at(-1);return general?{entries:(general.entries||[]).filter(e=>String(e.debit)===code||String(e.credit)===code),source:general.file,version:general}:null;
@@ -59,11 +67,11 @@ function audit(Core,company,period){
       const competing=pendingM.filter(other=>other!==m&&nameTokens(other).length>=2&&nameTokens(other).every(t=>simplify(ledger.history).split(' ').includes(t)));
       if(competing.length)continue;
       pendingM.splice(pendingM.indexOf(m),1);pendingL.splice(pendingL.indexOf(ledger),1);matchedPairs.push([m,ledger]);
-      add({type:'CORRESPONDENCIA_PARA_REVISAO',bank,bankCode:codeSafe,date:m.date,cents:m.cents,history:detail(m),document:m.origin||'',evidence:'Nome, data e valor compatíveis. Falta validar a contrapartida.',action:'Confira o documento e confirme a classificação para conciliar.'});
+      add({type:'CORRESPONDENCIA_PARA_REVISAO',bank,bankCode:codeSafe,date:m.date,cents:m.cents,history:detail(m),document:sourceOf(m),evidence:'Nome, data e valor compatíveis. Falta validar a contrapartida.',action:'Confira o documento e confirme a classificação para conciliar.'});
      }
      if(pendingM.length===1&&pendingL.length===0){
       const m=pendingM[0],codes=candidateOf(m);missingLedger++;
-      add({type:'EXTRATO_SEM_RAZAO',tone:'red',bank,bankCode:codeSafe,date:m.date,cents:m.cents,history:detail(m),document:m.origin||'',debit:codes.debit,credit:codes.credit,movementId:identifier(m),evidence:'Movimento individual não localizado no Razão após '+matchedPairs.length+' correspondência(s) identificada(s) pelo nome. Conferir histórico original.',action:'Verificar o favorecido e confirmar que este Pix não foi contabilizado em outro lançamento antes de incluir no Domínio.'});
+      add({type:'EXTRATO_SEM_RAZAO',tone:'red',bank,bankCode:codeSafe,date:m.date,cents:m.cents,history:detail(m),document:sourceOf(m),debit:codes.debit,credit:codes.credit,movementId:identifier(m),evidence:'Movimento individual não localizado no Razão após '+matchedPairs.length+' correspondência(s) identificada(s) pelo nome. Conferir histórico original.',action:'Verificar o favorecido e confirmar que este Pix não foi contabilizado em outro lançamento antes de incluir no Domínio.'});
      }else if(pendingM.length===0&&pendingL.length===1){
       const l=pendingL[0];missingBank++;
       add({type:'RAZAO_SEM_EXTRATO',tone:'red',bank,bankCode:codeSafe,date:l.date,cents:l.cents,history:l.history||'',document:ledgerData.source||'',debit:knownCode(l.debit),credit:knownCode(l.credit),evidence:'Lançamento individual do Razão sem par após comparar os favorecidos.',action:'Conferir possível contabilização adicional antes de corrigir.'});
@@ -77,7 +85,7 @@ function audit(Core,company,period){
     }
     for(const m of ms){
      missingLedger++;const codes=candidateOf(m);
-     add({type:'EXTRATO_SEM_RAZAO',tone:'red',bank,bankCode:codeSafe,sourceBank:m.cents<0?bank:'',targetBank:m.cents>0?bank:'',debit:codes.debit,credit:codes.credit,date:m.date,cents:m.cents,history:detail(m),document:m.origin||'',movementId:identifier(m),evidence:'Movimento do extrato sem correspondência exata por data, valor e natureza no Razão '+code+'.',action:'Localizar lançamento contábil correspondente; conferir data, agrupamentos e contrapartida. Não criar lançamento duplicado.'});
+     add({type:'EXTRATO_SEM_RAZAO',tone:'red',bank,bankCode:codeSafe,sourceBank:m.cents<0?bank:'',targetBank:m.cents>0?bank:'',debit:codes.debit,credit:codes.credit,date:m.date,cents:m.cents,history:detail(m),document:sourceOf(m),movementId:identifier(m),evidence:'Movimento do extrato sem correspondência exata por data, valor e natureza no Razão '+code+'.',action:'Localizar lançamento contábil correspondente; conferir data, agrupamentos e contrapartida. Não criar lançamento duplicado.'});
     }
     for(const l of ls){
      missingBank++;const sameSignMovements=movements.filter(m=>m.accountId!==account.id&&m.date===l.date&&abs(m.cents)===abs(l.cents)&&(m.cents>0)===(String(l.debit)===code));
@@ -96,7 +104,7 @@ function audit(Core,company,period){
   add({type:'TRANSFERENCIA_CANDIDATA',tone:'yellow',date:out.date,cents:out.cents,bank:source?.bank||'',bankCode:cred,sourceBank:source?.bank||'',targetBank:target?.bank||'',debit:deb,credit:cred,history:detail(out),document:(out.origin||'')+' ↔ '+(inn.origin||''),evidence:'Saída e entrada de mesmo valor em contas cadastradas desta empresa, com intervalo de até dois dias. Titularidade e finalidade ainda não confirmadas.',action:'Conferir titularidade, comprovantes e Razões das duas contas. Confirmar ou rejeitar a transferência no aplicativo; nunca lançar duas vezes.'});
  }
  for(const p of transfers.ambiguous||[]){const m=movements.find(x=>x.id===p.outId);if(!m)continue;const account=byId.get(m.accountId);
-  add({type:'TRANSFERENCIA_AMBIGUA',tone:'red',date:m.date,cents:m.cents,bank:account?.bank||'',bankCode:knownCode(account?.chartCode),document:m.origin||'',history:detail(m),evidence:'Mais de uma entrada bancária pode corresponder à mesma saída.',action:'Conferir comprovantes, contas e números Pix antes de vincular.'});
+  add({type:'TRANSFERENCIA_AMBIGUA',tone:'red',date:m.date,cents:m.cents,bank:account?.bank||'',bankCode:knownCode(account?.chartCode),document:sourceOf(m),history:detail(m),evidence:'Mais de uma entrada bancária pode corresponder à mesma saída.',action:'Conferir comprovantes, contas e números Pix antes de vincular.'});
  }
  // Saldos somente quando existe saldo final identificável no documento e Razão com saldo anterior.
  for(const account of accounts){
