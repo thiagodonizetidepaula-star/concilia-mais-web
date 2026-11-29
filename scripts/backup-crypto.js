@@ -20,7 +20,7 @@ async function validate(input,output){
  if(a===b)reject('Origem e destino devem ser arquivos diferentes.');
  const stat=await fs.promises.lstat(a);
  if(!stat.isFile()||stat.isSymbolicLink())reject('Origem precisa ser arquivo local regular.');
- try{await fs.promises.lstat(b);reject('Destino já existe. Nenhum arquivo será substituído.');}
+ try{const target=await fs.promises.lstat(b);if(target.dev===stat.dev&&target.ino===stat.ino)reject('Origem e destino não podem apontar ao mesmo arquivo.');reject('Destino já existe. Nenhum arquivo será substituído.');}
  catch(err){if(err.code!=='ENOENT')throw err;}
  return {a,b,stat};
 }
@@ -56,7 +56,10 @@ async function crypt(mode,input,output){
     await pipeline(fs.createReadStream(a,{start:HEADER,end:stat.size-TAG-1}),decipher,ws);
    }
   }catch(e){ws.destroy();throw e;}
-  await fs.promises.rename(tmp,b);
+  // Publicação exclusiva: rename() substituiria um destino criado após validate().
+  // link() falha com EEXIST mesmo em condições de corrida; tudo fica na mesma pasta.
+  await fs.promises.link(tmp,b);
+  await fs.promises.unlink(tmp);
   return {mode,size:(await fs.promises.stat(b)).size,algorithm:'AES-256-GCM',format:MAGIC.toString()};
  }catch(e){
   if(created)await fs.promises.rm(tmp,{force:true}).catch(()=>{});
