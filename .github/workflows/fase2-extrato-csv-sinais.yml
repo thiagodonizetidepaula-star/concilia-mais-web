@@ -2,6 +2,7 @@ name: Fase 2 - Homologacao do extrato CSV e sinais
 on:
   push:
     branches:
+      - main
       - feature/fase2-validacao-extrato-sinais-20261129
   workflow_dispatch:
 permissions:
