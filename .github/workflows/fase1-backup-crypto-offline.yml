@@ -2,7 +2,9 @@ name: Fase 1 - Ensaio offline backup criptografado
 on:
   push:
     branches:
+      - main
       - feature/fase1-backup-criptografado-offline-20261129
+      - audit/fase1-pg-dump-restore-full-20261129
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,3 +21,7 @@ jobs:
         run: |
           node --check scripts/backup-crypto.js
           node --test testes/backup-crypto-offline.test.cjs
+      - name: Ensaiar exportação e restauração PostgreSQL fictício
+        env:
+          CONCILIAR_LAB_ONLY: '1'
+        run: bash scripts/fase1-test-pg-dump-restore.sh
