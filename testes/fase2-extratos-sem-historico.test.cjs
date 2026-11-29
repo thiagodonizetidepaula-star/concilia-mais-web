@@ -55,7 +55,7 @@ test('importador Excel real preserva linha sem histórico e Valor assinado após
  const result=fn(new ArrayBuffer(0),'extrato-ficticio.xlsx','itau');
  assert.equal(result.format,'EXCEL');
  assert.equal(result.movements.length,3);
- assert.deepEqual(result.movements.map(x=>x.cents),[-73119,10000,-1750]);
+ assert.deepEqual(Array.from(result.movements,x=>x.cents),[-73119,10000,-1750]);
  assert.equal(result.movements[0].history,'');
  assert.equal(result.movements[0].status,'PENDENTE');
  assert.ok(result.reviews.some(x=>/Histórico vazio/.test(x.reason)));
