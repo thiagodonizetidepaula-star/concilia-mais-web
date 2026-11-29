@@ -1,0 +1,25 @@
+name: Fase 1 - Restauracao integral PostgreSQL ficticio
+on:
+  push:
+    branches:
+      - audit/fase1-pg-dump-restore-full-20261129
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Testes da criptografia offline
+        run: |
+          node --check scripts/backup-crypto.js
+          node --test testes/backup-crypto-offline.test.cjs
+      - name: PostgreSQL efemero: exportar, criptografar e restaurar DB ficticio
+        env:
+          CONCILIAR_LAB_ONLY: '1'
+        run: bash scripts/fase1-test-pg-dump-restore.sh
