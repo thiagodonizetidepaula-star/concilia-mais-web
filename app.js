@@ -1313,7 +1313,6 @@ function parseStatementWorkbook(fileBytes, origin, accountId){
      if(isBlank(get('date'))&&isBlank(get('value'))&&isBlank(get('entry'))&&isBlank(get('out')))continue;
      try{
        const date=convertedDate(get('date'));
-       if(!rawHist)throw Error('Histórico vazio');
        const en=get('entry'),out=get('out'),v=get('value');
        let cents;
        if(!isBlank(en)||!isBlank(out)){
@@ -1333,6 +1332,7 @@ function parseStatementWorkbook(fileBytes, origin, accountId){
        // O histórico bancário da coluna Lançamento é preservado integralmente,
        // assim como a Razão Social e o CPF/CNPJ nas colunas separadas.
        const historyFull=[rawHist,party,partyDocument].filter(Boolean).join(' | ');
+       if(!rawHist)reviews.push({origin,line:sheetName+'!'+(i+1),content:row.map(x=>String(x??'')).join(' | ').slice(0,550),reason:'Histórico vazio: conferir DRE e comprovantes antes de classificar'});
        movements.push({id:Core.id(),date,cents,history:rawHist,historyFull,statementHistory:rawHist,document:String(get('doc')??'').trim(),party,partyDocument,accountId,origin,line:sheetName+'!'+(i+1),status:'PENDENTE',counterpart:''});
      }catch(err){reviews.push({origin,line:sheetName+'!'+(i+1),content:row.map(x=>String(x??'')).join(' | ').slice(0,550),reason:err.message});}
    }
