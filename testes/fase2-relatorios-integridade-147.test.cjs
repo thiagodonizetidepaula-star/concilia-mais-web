@@ -22,7 +22,9 @@ test('147 linhas originais permanecem em todos os relatórios de conferência Ex
   assert.equal(sheet(r,name)?.length,148,'Excel precisa preservar 147 linhas em '+name);
  }
  assert.equal(sheet(r,'Lancamentos_Prontos').length,1,'nenhuma linha sem Razão pode ser liberada');
- assert.equal(sheet(r,'Extrato_Classificado')[147][4],'PIX ENVIADO ORIGINAL 146 | FAVORECIDO 146');
+ const originalHistories=sheet(r,'Extrato_Classificado').slice(1).map(row=>row[4]);
+ assert.equal(new Set(originalHistories).size,147,'nenhum histórico pode sumir ou duplicar');
+ assert.ok(originalHistories.includes('PIX ENVIADO ORIGINAL 146 | FAVORECIDO 146'));
 });
 test('PDF mantém todos os 147 registros, não apenas a primeira página nem sugestão DRE no lugar do original',()=>{
  const c=fixture();
