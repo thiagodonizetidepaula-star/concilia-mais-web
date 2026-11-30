@@ -113,7 +113,9 @@
 }
 function proposedJournal(company,period){let lines=[],errors=[];const mv=periodMovements(company,period);const accountMap=new Map(company.accounts.map(a=>[a.id,a]));const planMap=new Map(company.plan.map(a=>[a.code,a]));const confirmed=new Set();
     for(const t of company.transfers.filter(t=>t.status==='CONFIRMADA')){
-      const out=mv.find(m=>m.id===t.outId),inn=mv.find(m=>m.id===t.inId);if(!out||!inn)continue;const src=accountMap.get(out.accountId),dst=accountMap.get(inn.accountId);
+      const out=mv.find(m=>m.id===t.outId),inn=mv.find(m=>m.id===t.inId);if(!out||!inn)continue;
+      if(confirmed.has(out.id)||confirmed.has(inn.id)){errors.push('Movimento vinculado em mais de uma transferência confirmada: '+t.outId+' → '+t.inId);continue;}
+      const src=accountMap.get(out.accountId),dst=accountMap.get(inn.accountId);
       if(!src||!dst||src.id===dst.id||out.cents>=0||inn.cents<=0||out.cents!==-inn.cents){errors.push('Transferência inválida '+t.outId);continue;}
       if(String(src.chartCode)===String(dst.chartCode)){errors.push('Transferência com débito e crédito iguais');continue;}
       if(!planMap.get(src.chartCode)?.analytic||!planMap.get(dst.chartCode)?.analytic){errors.push('Código de banco inválido na transferência');continue;}
