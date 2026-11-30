@@ -12,7 +12,7 @@ test('CSV Domínio serializa 147 movimentos sem criar linhas extras por históri
  assert.equal(csv.slice(0,70).startsWith('Data;Cód. Conta'),true);
 });
 test('CSV é inerte ao abrir Excel quando histórico começa por fórmula',()=>{
- const malicious=['=HYPERLINK("https://example.invalid";"ROUBAR")',' +SUM(1,2)','\t@foo','-IMPORTDATA("https://example.invalid")','@SUM(2,3)'];
+ const malicious=['=HYPERLINK("https://example.invalid";"ROUBAR")',' +SUM(1,2)','\t@foo','-IMPORTDATA("https://example.invalid")','@SUM(2,3)','-1+2'];
  const csv=Core.exportCsv(malicious.map(fixture));
  const body=csv.split('\r\n').slice(1);
  assert.equal(body.length,malicious.length);
