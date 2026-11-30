@@ -46,8 +46,16 @@ function report(core,company,period){
 
  const moves=core.periodMovements(company,period).slice().sort((a,b)=>a.date.localeCompare(b.date)||a.history.localeCompare(b.history));
  if(!moves.length)throw Error('Nenhuma movimentação nesta competência. Importe o extrato antes de exportar Excel.');
- const transferPairs=new Map();
- for(const t of company.transfers||[]){if(t.status!=='CONFIRMADA')continue;const outgoing=moves.find(m=>m.id===t.outId);const incoming=moves.find(m=>m.id===t.inId);if(outgoing&&incoming){transferPairs.set(outgoing.id,{other:incoming.id,type:'ORIGEM'});transferPairs.set(incoming.id,{other:outgoing.id,type:'DESTINO'});}}
+ const transferPairs=new Map(),transferUseCount=new Map();
+ for(const t of company.transfers||[]){
+  if(t.status!=='CONFIRMADA')continue;
+  const outgoing=moves.find(m=>m.id===t.outId),incoming=moves.find(m=>m.id===t.inId);
+  if(!outgoing||!incoming)continue;
+  for(const id of [outgoing.id,incoming.id])transferUseCount.set(id,(transferUseCount.get(id)||0)+1);
+  transferPairs.set(outgoing.id,{other:incoming.id,type:'ORIGEM'});
+  transferPairs.set(incoming.id,{other:outgoing.id,type:'DESTINO'});
+ }
+ const repeatedTransferIds=new Set([...transferUseCount].filter(([,n])=>n>1).map(([id])=>id));
  const rec=core.reconcile(company,period);
  const hasLedger=(company.ledger||[]).some(l=>l.period===period);
  const journalBySource=new Map();
@@ -74,6 +82,7 @@ function report(core,company,period){
    let debit=m.cents>0?bankCode:'',credit=m.cents<0?bankCode:'',situation='',reconStatus='NÃO VERIFICADO',notes='';
    if(!bankCode){situation='BLOQUEADO — BANCO SEM CÓDIGO VÁLIDO';notes='Vincule uma conta analítica do plano desta empresa.';blocked++;}
    else if(m.status==='PENDENTE_DUPLICIDADE'){situation='PENDENTE — POSSÍVEL DUPLICIDADE';notes='Nenhuma contrapartida aprovada até resolver a duplicidade.';blocked++;}
+   else if(repeatedTransferIds.has(m.id)){situation='BLOQUEADO — TRANSFERÊNCIA REPETIDA';notes='Este lançamento pertence a mais de uma transferência confirmada; revisar vínculos, sem contabilizar.';blocked++;}
    else if(tr&&journal){debit=String(journal.debit);credit=String(journal.credit);situation='TRANSFERÊNCIA CONFIRMADA';reconStatus=hasLedger?journal.recon.replaceAll('_',' '):'RAZÃO NÃO IMPORTADO';notes=tr.type==='ORIGEM'?'Par bancário vinculado; lançamento único na aba Prontos.':'Movimento correspondente da transferência; não contabilizar novamente.';confirmed++;}
    else if(approved){debit=m.cents>0?bankCode:cp;credit=m.cents>0?cp:bankCode;situation=dasAccountCode(m)?'DAS — SIMPLES NACIONAL (INTEGRAL, CÓD. 479)':'CLASSIFICAÇÃO CONFIRMADA';reconStatus=journal&&hasLedger?journal.recon.replaceAll('_',' '):'SEM CONFERÊNCIA COM RAZÃO';notes=journal?'':'Contrapartida confirmada manualmente; não comparada ao Razão.';confirmed++;}
    else if(proposed){debit=m.cents>0?bankCode:suggestedCode;credit=m.cents>0?suggestedCode:bankCode;situation='SUGERIDA — CONFIRMAR CONTRAPARTIDA';notes='Códigos são sugestão, não lançamento confirmado.';suggested++;}
