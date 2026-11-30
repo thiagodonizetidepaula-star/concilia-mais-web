@@ -188,7 +188,7 @@ function previewExport(company,period){const report=reconcile(company,period);re
   // Escapar aspas é insuficiente contra fórmulas injetadas no histórico bancário.
   const csvCell=x=>{
     let value=String(x??'').replace(/\r\n?|\n/g,' ').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
-    if(/^[\s\uFEFF]*[=+@\t]/.test(value)||/^[\s\uFEFF]*-(?!=?\d)/.test(value))value="'"+value;
+    if(/^[\s\uFEFF]*[=+@\-]/.test(value))value="'"+value;
     return '"'+value.replace(/"/g,'""')+'"';
   };
   const exportCsv=rows=>['Data;Cód. Conta Débito;Cód. Conta Crédito;Valor;Complemento Histórico',...rows.map(r=>[r.date.split('-').reverse().join('/'),r.debit,r.credit,(r.cents/100).toFixed(2).replace('.',','),r.history].map(csvCell).join(';'))].join('\r\n');
