@@ -55,7 +55,15 @@ function report(core,company,period){
   transferPairs.set(outgoing.id,{other:incoming.id,type:'ORIGEM'});
   transferPairs.set(incoming.id,{other:outgoing.id,type:'DESTINO'});
  }
- const repeatedTransferIds=new Set([...transferUseCount].filter(([,n])=>n>1).map(([id])=>id));
+ const repeatedTransferIds=new Set();
+ for(const t of company.transfers||[]){
+  if(t.status!=='CONFIRMADA')continue;
+  // Se uma ponta reaparece, bloquear o par inteiro, inclusive o destino
+  // que apareceu uma única vez. Não apresentar nenhum dos vínculos como válido.
+  if((transferUseCount.get(t.outId)||0)>1||(transferUseCount.get(t.inId)||0)>1){
+   repeatedTransferIds.add(t.outId);repeatedTransferIds.add(t.inId);
+  }
+ }
  const rec=core.reconcile(company,period);
  const hasLedger=(company.ledger||[]).some(l=>l.period===period);
  const journalBySource=new Map();
