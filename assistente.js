@@ -73,8 +73,25 @@ function etapas(core,c,period){
 function contasLinhas(core,c,period){
  const map=new Map(c.accounts.map(a=>[a.id,a])),plan=new Map(c.plan.map(x=>[String(x.code),x]));
  const mv=core.periodMovements(c,period).slice().sort((a,b)=>a.date.localeCompare(b.date)||a.history.localeCompare(b.history));
- const paired=new Map();
- for(const t of c.transfers||[]){if(t.status!=='CONFIRMADA')continue;const o=mv.find(m=>m.id===t.outId),i=mv.find(m=>m.id===t.inId);if(!o||!i)continue;const src=map.get(o.accountId),dst=map.get(i.accountId);if(!src||!dst||src.id===dst.id)continue;paired.set(o.id,{debit:String(dst.chartCode),credit:String(src.chartCode),part:'origem'});paired.set(i.id,{debit:String(dst.chartCode),credit:String(src.chartCode),part:'destino'});}
+ const paired=new Map(),transferUseCount=new Map();
+ for(const t of c.transfers||[]){
+  if(t.status!=='CONFIRMADA')continue;
+  const o=mv.find(m=>m.id===t.outId),i=mv.find(m=>m.id===t.inId);
+  if(!o||!i)continue;
+  for(const id of [o.id,i.id])transferUseCount.set(id,(transferUseCount.get(id)||0)+1);
+  const src=map.get(o.accountId),dst=map.get(i.accountId);if(!src||!dst||src.id===dst.id)continue;
+  paired.set(o.id,{debit:String(dst.chartCode),credit:String(src.chartCode),part:'origem'});
+  paired.set(i.id,{debit:String(dst.chartCode),credit:String(src.chartCode),part:'destino'});
+ }
+ const repeatedTransferIds=new Set();
+ for(const t of c.transfers||[]){
+  if(t.status!=='CONFIRMADA')continue;
+  // Se uma ponta reaparece, bloquear o par inteiro, inclusive o destino
+  // que apareceu uma única vez. Não apresentar nenhum dos vínculos como válido.
+  if((transferUseCount.get(t.outId)||0)>1||(transferUseCount.get(t.inId)||0)>1){
+   repeatedTransferIds.add(t.outId);repeatedTransferIds.add(t.inId);
+  }
+ }
  const recon=core.reconcile(c,period),jrn=new Map();for(const x of recon.checked)for(const id of x.sources||[])jrn.set(id,x);
  return mv.flatMap(m=>{
   const bank=map.get(m.accountId),bankCode=String(bank?.chartCode||''),hasBank=plan.get(bankCode)?.analytic;
@@ -93,6 +110,7 @@ function contasLinhas(core,c,period){
   let debit='',credit='',status='PENDENTE',tone='yellow',detail='Contrapartida não identificada: preenchimento manual';
   if(!hasBank){status='CÓDIGO DO BANCO INVÁLIDO';tone='red';detail='O código bancário não é conta analítica do plano';}
   else if(m.status==='PENDENTE_DUPLICIDADE'){status='POSSÍVEL DUPLICIDADE';tone='red';detail='Conferir repetição de extratos antes de contabilizar';}
+  else if(repeatedTransferIds.has(m.id)){status='TRANSFERÊNCIA REPETIDA — REVISAR';tone='red';detail='Lançamento vinculado a mais de uma transferência confirmada; desfazer vínculo duplicado antes de importar no Domínio';}
   else if(transfer){debit=transfer.debit;credit=transfer.credit;status=transfer.part==='origem'?'TRANSFERÊNCIA VALIDADA':'PAR DA TRANSFERÊNCIA';tone='green';detail=transfer.part==='origem'?'Lançamento único entre as duas contas':'Não gerar segundo lançamento';}
   else if(validated||proposed){const cp=String(validated?m.counterpart:m.suggested);debit=m.cents>0?bankCode:cp;credit=m.cents>0?cp:bankCode;status=validated?'CÓDIGOS CONFIRMADOS':'SUGESTÃO A CONFERIR';tone=validated?'green':'yellow';detail=validated?'Contrapartida aprovada pelo operador':'Código sugerido; exige confirmação manual';}
   else {debit=m.cents>0?bankCode:'';credit=m.cents<0?bankCode:'';}

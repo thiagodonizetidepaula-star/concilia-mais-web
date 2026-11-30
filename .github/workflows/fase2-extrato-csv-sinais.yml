@@ -12,6 +12,7 @@ on:
       - feature/fase2-relatorio-integral-rastreavel-20261129
       - fix/fase2-exportacao-codigo-sugerido-20261129
       - test/fase2-integracao-contabil-20261129
+      - test/fase2-xlsx-zip-integridade-20261130
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,7 +34,14 @@ jobs:
           node --check auditoria.js
           node --check assistente.js
           node --check excel-export.js
-          node --test testes/fase2-extrato-csv-sinais.test.cjs testes/fase2-fluxo-contabil-integrado.test.cjs testes/fase2-extratos-sem-historico.test.cjs testes/fase2-dre-integracao.test.cjs testes/fase2-caixa-sicredi-saldos.test.cjs testes/fase2-tributos-integridade.test.cjs testes/fase2-rfb-pdf-documento-conflitante.test.cjs testes/fase2-relatorios-integridade-147.test.cjs testes/fase2-exportacao-nao-confirmados.test.cjs
+          node --test testes/fase2-extrato-csv-sinais.test.cjs testes/fase2-fluxo-contabil-integrado.test.cjs testes/fase2-extratos-sem-historico.test.cjs testes/fase2-dre-integracao.test.cjs testes/fase2-caixa-sicredi-saldos.test.cjs testes/fase2-tributos-integridade.test.cjs testes/fase2-rfb-pdf-documento-conflitante.test.cjs testes/fase2-relatorios-integridade-147.test.cjs testes/fase2-exportacao-nao-confirmados.test.cjs testes/fase2-transferencias-duplicadas.test.cjs
+      - name: Homologar bytes reais Excel em ZIP e XML, com dados sintéticos
+        run: |
+          LAB_DIR="$(mktemp -d)"
+          trap 'rm -rf "$LAB_DIR"' EXIT
+          node --check scripts/fase2-generate-xlsx-lab.cjs
+          node scripts/fase2-generate-xlsx-lab.cjs "$LAB_DIR"
+          python3 scripts/fase2-check-xlsx-lab.py "$LAB_DIR"
       - name: Testes de regressão dos módulos contábeis
         run: |
           node --test testes/bi-restauracao-lazy.test.cjs testes/bi-unique-root.test.cjs testes/carteira-dropdown-empresas.test.cjs testes/performance-crm-carteira.test.cjs testes/melhoria05-integral.test.cjs testes/melhoria05-nucleo.test.cjs testes/dashboard-bi-integrado.test.cjs testes/refinamentos-ciclo01-04.test.cjs testes/tracking-melhoria04.test.cjs testes/crm-melhoria03.test.cjs testes/document-management-melhoria02.test.cjs testes/carteira-clientes-etapa01.test.cjs testes/plano-dominio-t-vazio.test.cjs testes/auditoria-detalhada.test.cjs testes/multibancos-pdf.test.cjs testes/restaurar-tudo.test.cjs testes/admin-rbac.test.cjs testes/identidade-conciliar-plus.test.cjs
