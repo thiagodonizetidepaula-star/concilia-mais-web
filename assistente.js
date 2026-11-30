@@ -83,7 +83,15 @@ function contasLinhas(core,c,period){
   paired.set(o.id,{debit:String(dst.chartCode),credit:String(src.chartCode),part:'origem'});
   paired.set(i.id,{debit:String(dst.chartCode),credit:String(src.chartCode),part:'destino'});
  }
- const repeatedTransferIds=new Set([...transferUseCount].filter(([,n])=>n>1).map(([id])=>id));
+ const repeatedTransferIds=new Set();
+ for(const t of c.transfers||[]){
+  if(t.status!=='CONFIRMADA')continue;
+  // Se uma ponta reaparece, bloquear o par inteiro, inclusive o destino
+  // que apareceu uma única vez. Não apresentar nenhum dos vínculos como válido.
+  if((transferUseCount.get(t.outId)||0)>1||(transferUseCount.get(t.inId)||0)>1){
+   repeatedTransferIds.add(t.outId);repeatedTransferIds.add(t.inId);
+  }
+ }
  const recon=core.reconcile(c,period),jrn=new Map();for(const x of recon.checked)for(const id of x.sources||[])jrn.set(id,x);
  return mv.flatMap(m=>{
   const bank=map.get(m.accountId),bankCode=String(bank?.chartCode||''),hasBank=plan.get(bankCode)?.analytic;
