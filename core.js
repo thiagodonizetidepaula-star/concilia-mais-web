@@ -184,7 +184,13 @@ function reconcile(company,period){
  return{checked,missingLedger:ledger.filter(l=>!matchedLedger.has(l.id)),errors};
 }
 function previewExport(company,period){const report=reconcile(company,period);return {rows:report.checked.filter(l=>l.recon==='NAO_ENCONTRADO_NO_RAZAO'),blocked:report.checked.filter(l=>l.recon==='AMBIGUO'),errors:report.errors};}
-  const csvCell=x=>'"'+String(x??'').replace(/"/g,'""')+'"';
+  // CSV pode ser aberto diretamente no Excel antes de importar no Domínio.
+  // Escapar aspas é insuficiente contra fórmulas injetadas no histórico bancário.
+  const csvCell=x=>{
+    let value=String(x??'').replace(/\r\n?|\n/g,' ').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
+    if(/^[\s\uFEFF]*[=+@\-]/.test(value))value="'"+value;
+    return '"'+value.replace(/"/g,'""')+'"';
+  };
   const exportCsv=rows=>['Data;Cód. Conta Débito;Cód. Conta Crédito;Valor;Complemento Histórico',...rows.map(r=>[r.date.split('-').reverse().join('/'),r.debit,r.credit,(r.cents/100).toFixed(2).replace('.',','),r.history].map(csvCell).join(';'))].join('\r\n');
   return {norm,id,money,date,parseCsv,mapped,parsePlan,parseStatementCsv,parseOfx,parseLedger,dayDistance,periodMovements,transferSuggestions,ledgerEntries,ledgerSuggestions,proposedJournal,reconcile,previewExport,exportCsv};
 });
