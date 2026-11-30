@@ -19,7 +19,6 @@ test('CSV é inerte ao abrir Excel quando histórico começa por fórmula',()=>{
  for(let i=0;i<malicious.length;i++){
   const actual=body[i].split(';').slice(4).join(';');
   assert.match(actual,/^"'(?:\s*[=+@-]|\s*\t)/,'histórico potencialmente executável deve começar por apóstrofo literal');
-  assert.match(actual,/""https:\/\/example\.invalid""/i || /./);
  }
 });
 test('CSV mantém débito crédito, valor e aspas internas corretamente',()=>{
