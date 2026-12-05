@@ -12,14 +12,19 @@
   position:relative;
   display:block;
   width:min(220px,80%);
-  border-radius:14px;
-  background:radial-gradient(ellipse at 50% 28%,#183d67,#071b38 85%);
-  box-shadow:inset 0 0 0 1px #55769665;
 }
 .concilia-login-lockup img{display:block;width:100%;height:auto}
-.concilia-login-lockup .concilia-login-blue{
+.concilia-login-lockup .concilia-login-filters{position:absolute}
+.concilia-login-lockup .concilia-login-paper,.concilia-login-lockup .concilia-login-blue{
   position:absolute;
   inset:0;
+  pointer-events:none;
+}
+.concilia-login-lockup .concilia-login-paper{
+  clip-path:polygon(0 0,54% 0,54% 19%,56% 20%,56% 26%,60% 27%,59% 35%,100% 35%,100% 79.2%,0 79.2%);
+  filter:url("#concilia-paper-blue");
+}
+.concilia-login-lockup .concilia-login-blue{
   clip-path:polygon(0 79.3%,61% 79.3%,59.4% 85.8%,58.5% 86.6%,58% 88.7%,56.9% 90%,56% 100%,0 100%);
   filter:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='blue' color-interpolation-filters='sRGB'%3E%3CfeColorMatrix values='.055 .185 .019 0 .035 .101 .340 .034 0 .106 .159 .536 .054 0 .212 0 0 0 1 0'/%3E%3C/filter%3E%3C/svg%3E#blue");
   pointer-events:none;
