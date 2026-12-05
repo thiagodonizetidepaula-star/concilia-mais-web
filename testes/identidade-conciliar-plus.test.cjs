@@ -22,7 +22,8 @@ test('Romeiro aparece como ambiente de uso, não como marca principal',()=>{
  assert.match(s,/conciliar-logo-card\.webp/);
  assert.match(s,/<img class="auth-product-symbol" src="\.\/assets\/conciliar-simbolo-transparente\.webp"/);
  assert.match(s,/<img class="product-mark-icon" src="\.\/assets\/conciliar-simbolo-transparente\.webp"/);
- assert.match(s,/<img class="concilia-side-symbol" src="\.\/assets\/icon-192\.png/);
+ assert.match(s,/<img class="concilia-side-symbol" src="\.\/assets\/conciliar-simbolo-transparente\.webp/);
+ assert.match(s,/<link rel="icon"[^>]*href="\.\/assets\/icon-192\.png/);
 });
 test('nome e descrição instaláveis preservam start_url e escopo',()=>{
  const m=JSON.parse(read('manifest.webmanifest'));
