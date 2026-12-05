@@ -56,12 +56,12 @@ test('PDF e capa Excel apresentam titularidade da marca',()=>{
 
 test('abertura oferece vídeo próprio para cada tela sem botão de pular',()=>{
  const s=read('index.html');
- assert.match(s,/data-desktop="\.\/assets\/conciliar-abertura-pc-fixa\.mp4"/);
- assert.match(s,/data-mobile="\.\/assets\/conciliar-abertura-celular-fixa\.mp4"/);
+ assert.match(s,/data-desktop="\.\/assets\/conciliar-abertura-pc-card-branco\.mp4"/);
+ assert.match(s,/data-mobile="\.\/assets\/conciliar-abertura-celular-card-branco\.mp4"/);
  assert.doesNotMatch(s,/id="conciliarIntroSkip"/);
  assert.match(s,/src="\.\/intro-splash\.js/);
  assert.ok(s.indexOf('id="authGate"')>s.indexOf('</dialog>'));
- for(const file of ['assets/conciliar-logo-card.webp','assets/conciliar-logo-aro.webp','assets/icon-192.png','assets/icon-512.png','assets/conciliar-abertura-pc-fixa.mp4','assets/conciliar-abertura-celular-fixa.mp4']){
+ for(const file of ['assets/conciliar-logo-card.webp','assets/conciliar-logo-aro.webp','assets/icon-192.png','assets/icon-512.png','assets/conciliar-abertura-pc-card-branco.mp4','assets/conciliar-abertura-celular-card-branco.mp4']){
   assert.ok(fs.statSync(path.join(base,file)).size>0,file);
  }
 });
