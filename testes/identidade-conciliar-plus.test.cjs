@@ -19,7 +19,8 @@ test('Romeiro aparece como ambiente de uso, não como marca principal',()=>{
  const s=read('index.html');
  assert.doesNotMatch(s,/<aside class="sidebar"><div class="brand"><img class="romeiro-logo"/);
  assert.match(s,/brand-workspace-side/);
- assert.match(s,/concilia-app-icon\.svg/);
+ assert.match(s,/conciliar-logo-documentos\.webp/);
+ assert.match(s,/<img class="concilia-side-symbol" src="\.\/assets\/icon-192\.png/);
 });
 test('nome e descrição instaláveis preservam start_url e escopo',()=>{
  const m=JSON.parse(read('manifest.webmanifest'));
@@ -49,4 +50,12 @@ test('PDF e capa Excel apresentam titularidade da marca',()=>{
  assert.match(s,/Produto independente — titularidade BEATRIZ CRISSILA/);
  assert.match(s,/\['Titularidade','BEATRIZ CRISSILA'\]/);
  assert.match(s,/Romeiro Soluções Empresariais/);
+});
+
+test('o login abre diretamente com a marca estática',()=>{
+ const s=read('index.html');
+ assert.doesNotMatch(s,/conciliarVideoIntro|intro-splash|conciliar-plus-abertura/);
+ for(const file of ['assets/conciliar-logo-documentos.webp','assets/icon-192.png','assets/icon-512.png']){
+  assert.ok(fs.statSync(path.join(base,file)).size>0,file);
+ }
 });
