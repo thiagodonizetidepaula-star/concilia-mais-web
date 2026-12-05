@@ -471,7 +471,7 @@ body.authenticated .sidebar .brand-workspace-side::before{
 
 /* Menu de rodapé: navegação original, fixa e deslizável, exclusiva de celular. */
 @media(max-width:720px){
- body.authenticated #app{padding-bottom:calc(92px + env(safe-area-inset-bottom, 0px))}
+ body.authenticated #app{padding-bottom:calc(108px + env(safe-area-inset-bottom, 0px))}
  body.authenticated .sidebar{z-index:auto;isolation:auto;overflow:visible}
  body.authenticated .sidebar #nav{
   position:fixed;z-index:60;inset:auto 0 0;display:flex;flex-direction:row;
@@ -500,4 +500,11 @@ body.authenticated .sidebar .brand-workspace-side::before{
  body.authenticated .sidebar #nav button:hover{transform:none}
  body.authenticated .sidebar #nav::-webkit-scrollbar{height:3px}
  body.authenticated .sidebar #nav::-webkit-scrollbar-thumb{background:#cba45b;border-radius:4px}
+}
+
+/* Ícones acrescentados para a barra mobile; desktop mantém a apresentação anterior. */
+@media(min-width:721px){
+ body.authenticated .sidebar #nav button[data-page="pendencias"]>svg,
+ body.authenticated .sidebar #nav button[data-page="revisao"]>svg,
+ body.authenticated .sidebar #nav button[data-page="controle"]>svg{display:none}
 }
