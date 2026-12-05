@@ -18,25 +18,6 @@
   object-fit: contain;
 }
 
-#conciliarIntroSkip {
-  position: absolute;
-  right: max(1rem, env(safe-area-inset-right));
-  bottom: max(1rem, env(safe-area-inset-bottom));
-  min-height: 44px;
-  padding: 0.5rem 0.9rem;
-  border: 1px solid #a7bacf;
-  border-radius: 0.5rem;
-  background: #061b38;
-  color: white;
-  font: inherit;
-  cursor: pointer;
-}
-
-#conciliarIntroSkip:focus-visible {
-  outline: 2px solid white;
-  outline-offset: 3px;
-}
-
 @media (min-aspect-ratio: 1/2) and (max-aspect-ratio: 4/5) {
   #conciliarVideoIntro[data-format="portrait"] #conciliarIntroVideo {
     object-fit: cover;
