@@ -1,0 +1,5 @@
+/* Abertura em video — isolada das funcionalidades do ConCiliar+PLUS. */
+#conciliarVideoIntro{position:fixed;inset:0;z-index:2147483000;display:flex;justify-content:center;align-items:center;background:radial-gradient(ellipse at center,#11345a 0%,#061b38 62%,#020c1d 100%);opacity:1;visibility:visible;transition:opacity .35s ease,visibility .35s ease}
+#conciliarVideoIntro[hidden],#conciliarVideoIntro.intro-finished{opacity:0;visibility:hidden;pointer-events:none}
+#conciliarVideoIntro video{width:100%;height:100%;object-fit:contain;display:block;background:transparent}
+@media(max-width:650px){#conciliarVideoIntro{background:#05152b}}
