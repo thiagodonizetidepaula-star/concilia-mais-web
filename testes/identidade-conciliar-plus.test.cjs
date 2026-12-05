@@ -19,7 +19,7 @@ test('Romeiro aparece como ambiente de uso, não como marca principal',()=>{
  const s=read('index.html');
  assert.doesNotMatch(s,/<aside class="sidebar"><div class="brand"><img class="romeiro-logo"/);
  assert.match(s,/brand-workspace-side/);
- assert.match(s,/conciliar-logo-documentos\.webp/);
+ assert.match(s,/conciliar-logo-lupa\.webp/);
  assert.match(s,/<img class="concilia-side-symbol" src="\.\/assets\/icon-192\.png/);
 });
 test('nome e descrição instaláveis preservam start_url e escopo',()=>{
@@ -52,10 +52,14 @@ test('PDF e capa Excel apresentam titularidade da marca',()=>{
  assert.match(s,/Romeiro Soluções Empresariais/);
 });
 
-test('o login abre diretamente com a marca estática',()=>{
+test('abertura oferece vídeo próprio para cada tela e botão de pular',()=>{
  const s=read('index.html');
- assert.doesNotMatch(s,/conciliarVideoIntro|intro-splash|conciliar-plus-abertura/);
- for(const file of ['assets/conciliar-logo-documentos.webp','assets/icon-192.png','assets/icon-512.png']){
+ assert.match(s,/data-desktop="\.\/assets\/conciliar-abertura-pc\.mp4"/);
+ assert.match(s,/data-mobile="\.\/assets\/conciliar-abertura-celular\.mp4"/);
+ assert.match(s,/id="conciliarIntroSkip"/);
+ assert.match(s,/src="\.\/intro-splash\.js/);
+ assert.ok(s.indexOf('id="authGate"')>s.indexOf('</dialog>'));
+ for(const file of ['assets/conciliar-logo-lupa.webp','assets/icon-192.png','assets/icon-512.png','assets/conciliar-abertura-pc.mp4','assets/conciliar-abertura-celular.mp4']){
   assert.ok(fs.statSync(path.join(base,file)).size>0,file);
  }
 });
