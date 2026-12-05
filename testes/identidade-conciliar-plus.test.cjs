@@ -55,14 +55,23 @@ test('PDF e capa Excel apresentam titularidade da marca',()=>{
  assert.match(s,/Romeiro Soluções Empresariais/);
 });
 
-test('abertura oferece vídeo próprio para cada tela sem botão de pular',()=>{
+test('abertura vetorial responsiva preserva login e encerra automaticamente',()=>{
  const s=read('index.html');
- assert.match(s,/data-desktop="\.\/assets\/conciliar-abertura-pc-card-branco\.mp4"/);
- assert.match(s,/data-mobile="\.\/assets\/conciliar-abertura-celular-card-branco\.mp4"/);
+ assert.match(s,/data-src="\.\/assets\/conciliar-plus-abertura-responsiva\.html\?intro=1/);
  assert.doesNotMatch(s,/id="conciliarIntroSkip"/);
  assert.match(s,/src="\.\/intro-splash\.js/);
  assert.ok(s.indexOf('id="authGate"')>s.indexOf('</dialog>'));
- for(const file of ['assets/conciliar-logo-card.webp','assets/conciliar-logo-aro.webp','assets/icon-192.png','assets/icon-512.png','assets/conciliar-abertura-pc-card-branco.mp4','assets/conciliar-abertura-celular-card-branco.mp4']){
+ const html=read('assets/conciliar-plus-abertura-responsiva.html');
+ assert.match(html,/preserveAspectRatio="xMidYMid meet"/);
+ assert.match(html,/\.sweep\{animation:sweep 3s linear infinite\}/);
+ assert.match(html,/html\[data-integrated\] #replay\{display:none\}/);
+ assert.match(html,/prefers-reduced-motion:reduce/);
+ const js=read('intro-splash.js');
+ assert.match(js,/setTimeout\(finish, 12000\)/);
+ assert.match(js,/setTimeout\(finish, 9400\)/);
+ assert.match(js,/frame\.remove\(\)/);
+ assert.match(js,/intro\.showModal\(\)/);
+ for(const file of ['assets/conciliar-logo-card.webp','assets/conciliar-logo-aro.webp','assets/icon-192.png','assets/icon-512.png','assets/conciliar-abertura-pc-card-branco.mp4','assets/conciliar-abertura-celular-card-branco.mp4','assets/conciliar-plus-abertura-responsiva.html']){
   assert.ok(fs.statSync(path.join(base,file)).size>0,file);
  }
 });
