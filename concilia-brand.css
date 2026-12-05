@@ -403,3 +403,33 @@ body.authenticated .sidebar .brand-workspace-side::before{
     margin:5px auto 12px;
   }
 }
+
+
+/* Romeiro — cabeçalho da marca em branco, sem alterar o tema do aplicativo. */
+body.authenticated .sidebar .brand-workspace-side{
+  background:#ffffff;
+  border:1px solid #dbe5ef;
+  box-shadow:0 8px 22px rgba(2,18,43,.16);
+}
+body.authenticated .sidebar .brand-workspace-side>span{
+  color:#26476c;
+}
+body.authenticated .sidebar .brand-workspace-side img{
+  background:transparent;
+  filter:none!important;
+}
+body.authenticated .sidebar .brand-workspace-side::before{
+  background:linear-gradient(90deg,transparent,#c58a26 15%,#f0c76b 52%,#c58a26 85%,transparent);
+  box-shadow:none;
+}
+/* Na tela de acesso, a identificação da Romeiro também fica sobre branco. */
+.brand-workspace-auth{
+  background:#ffffff;
+  border-color:#dbe5ef;
+}
+.brand-workspace-auth>span{
+  color:#26476c;
+}
+.brand-workspace-auth img{
+  filter:none!important;
+}
