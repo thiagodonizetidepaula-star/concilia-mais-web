@@ -467,3 +467,13 @@ body.authenticated .sidebar .brand-workspace-side::before{
  body.authenticated .topbar .select-row{grid-template-columns:minmax(0,1fr);gap:8px}
  body.authenticated .topbar .select-row input,body.authenticated .topbar .select-row select{font-size:16px;min-height:44px}
 }
+
+.mobile-company-name{display:none}
+@media(max-width:720px){
+ body.authenticated .sidebar{gap:5px}
+ body.authenticated .topbar{min-height:0}
+ body.authenticated .topbar .mobile-company-name:not([hidden]){display:block;font-size:11px;line-height:1.4;color:#d9e9fc;white-space:normal;overflow-wrap:anywhere;margin:4px 0 0}
+ body.authenticated .topbar .company-select-label{white-space:normal}
+ body.authenticated .sidebar #nav button:focus-visible{outline-offset:-2px}
+ body.authenticated .sidebar .brand-workspace-side img{object-fit:contain}
+}
