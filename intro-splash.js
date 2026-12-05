@@ -3,7 +3,6 @@
 
   const intro = document.getElementById("conciliarVideoIntro");
   const video = document.getElementById("conciliarIntroVideo");
-  const skip = document.getElementById("conciliarIntroSkip");
 
   if (typeof intro.showModal !== "function" ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -24,7 +23,6 @@
     video.load();
   }, { once: true });
 
-  skip.addEventListener("click", finish);
   video.addEventListener("ended", finish, { once: true });
   video.addEventListener("error", finish, { once: true });
 
