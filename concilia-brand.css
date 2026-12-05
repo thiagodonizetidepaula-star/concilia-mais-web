@@ -436,7 +436,6 @@ body.authenticated .sidebar .brand-workspace-side::before{
 
 /* Mobile — cabeçalho compacto, menu recolhível e campos sem cortes laterais.
    Não modifica abertura, desktop, autenticação ou motor contábil. */
-.mobile-nav-check,.mobile-nav-label{display:none}
 @media(max-width:720px){
  body.authenticated .sidebar{box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:10px 12px 9px}
  body.authenticated .sidebar .concilia-sidebar-brand{width:100%;min-height:0;padding:0 0 6px;gap:8px}
@@ -448,14 +447,6 @@ body.authenticated .sidebar .brand-workspace-side::before{
  body.authenticated .sidebar .brand-workspace-side>span{font-size:8px;line-height:1.2;letter-spacing:1px}
  body.authenticated .sidebar .brand-workspace-side img{width:100%;max-width:190px;max-height:44px;aspect-ratio:auto;margin:2px auto 3px;padding:0}
  body.authenticated .sidebar .brand-workspace-side::before{bottom:4px}
- body.authenticated .sidebar .mobile-nav-check{display:block;position:absolute;width:1px;height:1px;opacity:0}
- body.authenticated .sidebar .mobile-nav-label{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:9px 12px;border:1px solid #b38c47;border-radius:9px;color:#ffdf99;background:#14365b;font-size:13px;font-weight:700;cursor:pointer}
- body.authenticated .sidebar .mobile-nav-label::after{content:"+";font-size:20px;line-height:1}
- body.authenticated .sidebar .mobile-nav-check:checked+.mobile-nav-label::after{content:"−"}
- body.authenticated .sidebar .mobile-nav-check:focus-visible+.mobile-nav-label{outline:2px solid #ffdf99;outline-offset:2px}
- body.authenticated .sidebar #nav{display:none;flex-direction:column;overflow:auto;max-height:45vh;gap:4px;margin-top:6px;min-width:0;width:100%;padding:2px;box-sizing:border-box;justify-content:flex-start}
- body.authenticated .sidebar .mobile-nav-check:checked~#nav{display:flex}
- body.authenticated .sidebar #nav button{width:100%;min-height:44px;flex:0 0 auto;white-space:normal;text-align:left;overflow-wrap:anywhere}
  body.authenticated .topbar{grid-template-columns:minmax(0,1fr);grid-template-areas:"actions" "account" "filters";gap:9px;padding:10px 12px 12px}
  body.authenticated .topbar .product-mark{display:none}
  body.authenticated .topbar .topbar-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
@@ -476,4 +467,37 @@ body.authenticated .sidebar .brand-workspace-side::before{
  body.authenticated .topbar .company-select-label{white-space:normal}
  body.authenticated .sidebar #nav button:focus-visible{outline-offset:-2px}
  body.authenticated .sidebar .brand-workspace-side img{object-fit:contain}
+}
+
+/* Menu de rodapé: navegação original, fixa e deslizável, exclusiva de celular. */
+@media(max-width:720px){
+ body.authenticated #app{padding-bottom:calc(92px + env(safe-area-inset-bottom, 0px))}
+ body.authenticated .sidebar{z-index:auto;isolation:auto;overflow:visible}
+ body.authenticated .sidebar #nav{
+  position:fixed;z-index:60;inset:auto 0 0;display:flex;flex-direction:row;
+  align-items:stretch;justify-content:flex-start;gap:6px;
+  box-sizing:border-box;width:100%;max-width:100%;min-width:0;max-height:none;
+  margin:0;padding:8px 12px calc(9px + env(safe-area-inset-bottom, 0px));
+  padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));
+  overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;
+  background:linear-gradient(150deg,#0b294e,#06172e);border-top:1px solid #cba45b;
+  box-shadow:0 -6px 24px #06172e33;scrollbar-width:thin;
+  scrollbar-color:#cba45b #0a2342;scroll-padding-inline:12px;
+  -webkit-overflow-scrolling:touch;
+ }
+ body.authenticated .sidebar #nav .nav-extra{display:contents}
+ body.authenticated .sidebar #nav button{
+  box-sizing:border-box;flex:0 0 108px;width:108px;min-width:108px;
+  min-height:66px;max-width:108px;display:flex;flex-direction:column;
+  justify-content:center;align-items:center;text-align:center;
+  gap:5px;padding:7px 5px;white-space:normal;overflow-wrap:break-word;
+  font-size:10.5px;line-height:1.25;border-radius:10px;transform:none;
+ }
+ body.authenticated .sidebar #nav button svg{width:20px;height:20px;flex:none}
+ body.authenticated .sidebar #nav button.active{color:#ffdc86;background:#293953;box-shadow:inset 0 0 0 1px #c69b4c}
+ body.authenticated .sidebar #nav button.active svg{color:#ffce42}
+ body.authenticated .sidebar #nav button:focus-visible{outline-offset:-2px}
+ body.authenticated .sidebar #nav button:hover{transform:none}
+ body.authenticated .sidebar #nav::-webkit-scrollbar{height:3px}
+ body.authenticated .sidebar #nav::-webkit-scrollbar-thumb{background:#cba45b;border-radius:4px}
 }
